@@ -1,0 +1,81 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug GUI (ui24r-midi-mapper)",
+      "cargo": {
+        "args": [
+          "build",
+          "--bin=ui24r-midi-mapper",
+          "--package=ui24r-midi-mapper"
+        ],
+        "filter": {
+          "name": "ui24r-midi-mapper",
+          "kind": "bin"
+        }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1"
+      }
+    },
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug headless (run default profile)",
+      "cargo": {
+        "args": [
+          "build",
+          "--bin=ui24r-midi-mapper",
+          "--package=ui24r-midi-mapper"
+        ],
+        "filter": {
+          "name": "ui24r-midi-mapper",
+          "kind": "bin"
+        }
+      },
+      "args": [
+        "run"
+      ],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1"
+      }
+    },
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug headless (run named profile)",
+      "cargo": {
+        "args": [
+          "build",
+          "--bin=ui24r-midi-mapper",
+          "--package=ui24r-midi-mapper"
+        ],
+        "filter": {
+          "name": "ui24r-midi-mapper",
+          "kind": "bin"
+        }
+      },
+      "args": [
+        "run",
+        "${input:profileName}"
+      ],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "profileName",
+      "type": "promptString",
+      "description": "Profile name",
+      "default": "default"
+    }
+  ]
+}
