@@ -1,0 +1,157 @@
+# UI24R MIDI Mapper
+
+[![CI](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/ci.yml)
+[![Security](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/security.yml/badge.svg)](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/security.yml)
+
+Control a **Soundcraft Ui24R** from any MIDI controller. Plug in, type the mixer's IP
+address, move a fader. That's the whole setup.
+
+> Unofficial. Not affiliated with Soundcraft or Harman. See [Status](#status) before using it live.
+
+## Use it
+
+1. Start the app and enter your mixer's IP address.
+2. Pick your MIDI controller (a single connected one is chosen for you).
+3. Click **Learn** and move a fader or press a button. A row appears with a sensible default
+   target: faders go to the next free Input fader, buttons to the next free Input mute.
+4. Change the target in the row if you want something else. Everything saves itself.
+
+Faders and knobs can drive **Fader** or **Pan** on inputs, line in, player, FX returns,
+subgroups, aux masters, VCAs and Master. Buttons toggle **Mute**, following the mixer's real
+state, so a mute changed on the mixer itself stays in sync.
+
+The app reconnects on its own when the mixer or the controller goes away and comes back.
+
+## Profiles
+
+A profile is a complete setup: mixer address, controller and mappings. Keep one per venue or
+band. The window has a **Profile** row at the top: pick one to switch, **Save as…** to copy the
+current setup into a new profile, **Delete** to remove one. The app opens with the profile you
+used last. Profiles are plain JSON files, so you can copy them between computers.
+
+## Headless (Raspberry Pi, no screen)
+
+```sh
+ui24r-midi-mapper profiles            # list saved profiles; * marks the last used one
+ui24r-midi-mapper run stage           # run the "stage" profile with no window
+ui24r-midi-mapper run                 # run the profile used last
+```
+
+It prints one line when something changes, and nothing else:
+
+```
+Profile "stage": 12 mappings
+Controller: connected to nanoKONTROL2 MIDI 1
+Mixer: connected
+Mixer: connection lost, retrying
+```
+
+Stop it with Ctrl-C. If it can't start (unknown profile, no mixer address, damaged file) it
+prints a single `error:` line and exits with status 1.
+
+Set mappings up in the window on your own computer, then copy the profile file to the Pi's
+`~/.config/ui24r-midi-mapper/profiles/`. To keep settings somewhere else, set
+`UI24R_CONFIG_DIR`.
+
+To start it with the Pi, save this as `/etc/systemd/system/ui24r-midi-mapper.service`,
+adjust the paths and user, then run `sudo systemctl enable --now ui24r-midi-mapper`:
+
+```ini
+[Unit]
+Description=UI24R MIDI Mapper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+ExecStart=/usr/local/bin/ui24r-midi-mapper run stage
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Check logs with `journalctl -u ui24r-midi-mapper -f`. The service file is an example and has
+not been tried on a Pi.
+
+## Install
+
+Download a ready-made build from the [Releases](https://github.com/OWNER/ui24r-midi-mapper/releases) page:
+Linux x64 or arm64 (Raspberry Pi 4/5 with 64-bit OS), macOS Intel or Apple silicon, or Windows x64.
+Each download has a checksum in `SHA256SUMS`.
+
+To build from source you need [Rust](https://rustup.rs) (stable).
+
+```sh
+cargo run --release
+```
+
+On Linux, install the ALSA headers first: `sudo apt install libasound2-dev`.
+Settings live in the `ui24r-midi-mapper` folder of your user configuration directory
+(for example `~/.config/ui24r-midi-mapper/` on Linux), one file per profile in `profiles/`.
+Settings saved by an earlier version are kept as the `default` profile.
+
+## How it works
+
+```
+MIDI controller ─▶ midi ─▶ engine ─▶ mapping ─▶ link ──WebSocket──▶ Ui24R
+                             │                    ▲
+                             └──▶ window          └── last known mixer state
+```
+
+The Ui24R is controlled over a WebSocket on port 80, the same channel its own web page
+uses. A MIDI event is mapped and written to the socket on the MIDI thread, so redrawing
+the window never delays a fader.
+
+| Path | Purpose |
+|---|---|
+| `openspec/specs/` | **The specs.** What the app does, as requirements and scenarios |
+| `src/protocol.rs` | Wire format and the list of controllable parameters |
+| `src/midi.rs` | MIDI parsing and controller selection |
+| `src/mapping.rs` | Mapping rules and Learn (pure functions) |
+| `src/link.rs` | Mixer connection thread |
+| `src/engine.rs` | Connects the pieces above |
+| `src/controller.rs` | Keeps the right MIDI controller connected as it is plugged in and out |
+| `src/config.rs` | Reading and writing one settings file |
+| `src/profile.rs` | Named profiles, last used, settings folder |
+| `src/headless.rs` | The `run` command without a window |
+| `src/ui.rs` | The window |
+| `src/main.rs` | Command line: window, `run`, `profiles` |
+| `tests/` | End-to-end tests against a fake mixer, plus the spec check |
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the pull request and release process, and
+[SECURITY.md](SECURITY.md) to report a vulnerability.
+
+This project is spec-driven. To change behaviour:
+
+1. Edit the matching `openspec/specs/<capability>/spec.md` (see [`openspec/README.md`](openspec/README.md)).
+2. Add a test for each new scenario, marked `// Scenario: <exact name>`.
+3. Make it pass.
+
+```sh
+cargo test          # unit tests, fake-mixer tests, and the spec check
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+```
+
+`cargo test` fails if a scenario has no test, or a test names a scenario that doesn't exist.
+No hardware is needed: `tests/common` contains a fake mixer.
+
+## Status
+
+The protocol is not officially published. It was taken from two open-source clients,
+[`soundcraft-ui`](https://github.com/fmalcher/soundcraft-ui) and
+[`ui24r-client`](https://github.com/jonathanslenders/ui24r-client), and is tested here only
+against a fake mixer. **Try it on your own Ui24R, away from a live show, before relying on it.**
+Please report what you find.
+
+Limits by design: one MIDI controller at a time, and no value range or inversion yet.
+The command line modes print to a console, so on Windows use them from a debug build; the
+window itself runs everywhere. Headless mode targets Linux and macOS, including the Pi.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
