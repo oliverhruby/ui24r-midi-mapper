@@ -7,7 +7,7 @@ Security tab → **Report a vulnerability**. You'll get a reply within a week.
 
 ## What counts
 
-- Anything that lets another machine on the network control the mixer without the owner's intent
+- Anything that lets another machine on the network control the mixer without the oliverhruby's intent
 - Code execution or file access through the settings or profile files
 - Dependencies with known vulnerabilities that the app actually uses
 

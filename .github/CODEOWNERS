@@ -1,4 +1,4 @@
-# Every change needs review from the owner (see branch protection in CONTRIBUTING.md).
-*                       @OWNER
-/openspec/              @OWNER
-/.github/               @OWNER
+# Every change needs review from the oliverhruby (see branch protection in CONTRIBUTING.md).
+*                       @oliverhruby
+/openspec/              @oliverhruby
+/.github/               @oliverhruby

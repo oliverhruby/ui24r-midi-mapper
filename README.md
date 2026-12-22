@@ -1,7 +1,7 @@
 # UI24R MIDI Mapper
 
-[![CI](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/ci.yml)
-[![Security](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/security.yml/badge.svg)](https://github.com/OWNER/ui24r-midi-mapper/actions/workflows/security.yml)
+[![CI](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/ci.yml/badge.svg)](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/ci.yml)
+[![Security](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/security.yml/badge.svg)](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/security.yml)
 
 Control a **Soundcraft Ui24R** from any MIDI controller. Plug in, type the mixer's IP
 address, move a fader. That's the whole setup.
@@ -77,7 +77,7 @@ not been tried on a Pi.
 
 ## Install
 
-Download a ready-made build from the [Releases](https://github.com/OWNER/ui24r-midi-mapper/releases) page:
+Download a ready-made build from the [Releases](https://github.com/oliverhruby/ui24r-midi-mapper/releases) page:
 Linux x64 or arm64 (Raspberry Pi 4/5 with 64-bit OS), macOS Intel or Apple silicon, or Windows x64.
 Each download has a checksum in `SHA256SUMS`.
 

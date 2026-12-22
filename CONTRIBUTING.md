@@ -9,7 +9,7 @@ This project is spec-driven. Read [`openspec/README.md`](openspec/README.md) fir
 3. If behaviour changes, update the spec in `openspec/specs/` **first**, then add a test per
    scenario named `// Scenario: <name>`, then the code.
 4. Open a pull request. The title must follow Conventional Commits (`feat: …`, `fix: …`).
-5. All required checks must pass and one owner must approve (see `.github/CODEOWNERS`).
+5. All required checks must pass and one oliverhruby must approve (see `.github/CODEoliverhrubyS`).
 6. Merge with squash.
 
 ## Running the checks yourself
@@ -26,7 +26,7 @@ Install `cargo-deny` to run the dependency policy: `cargo install cargo-deny && 
 
 Settings → Branches → Add rule for `main`:
 
-- Require a pull request before merging, with **1 approval** and **review from Code Owners**
+- Require a pull request before merging, with **1 approval** and **review from Code oliverhrubys**
 - Dismiss stale approvals when new commits are pushed
 - Require status checks to pass, and mark these as required:
   - `Format and lint`
@@ -58,9 +58,9 @@ Advanced Security on private repositories; they are free on public ones.
    silicon, Windows x64), and publishes a GitHub Release with `SHA256SUMS` and build provenance.
    Tags with a `-` (such as `v0.2.0-rc1`) are marked as pre-releases.
 
-Verify a download: `gh attestation verify <file> --repo <owner>/ui24r-midi-mapper`
+Verify a download: `gh attestation verify <file> --repo <oliverhruby>/ui24r-midi-mapper`
 
 ## Who reviews
 
-`.github/CODEOWNERS` names the owner for every path. Replace `@OWNER` with your GitHub user or team
+`.github/CODEoliverhrubyS` names the oliverhruby for every path. Replace `@oliverhruby` with your GitHub user or team
 before enabling branch protection, or the review requirement can't be satisfied.
