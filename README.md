@@ -78,8 +78,13 @@ not been tried on a Pi.
 ## Install
 
 Download a ready-made build from the [Releases](https://github.com/oliverhruby/ui24r-midi-mapper/releases) page:
-Linux x64 or arm64 (Raspberry Pi 4/5 with 64-bit OS), macOS Intel or Apple silicon, or Windows x64.
-Each download has a checksum in `SHA256SUMS`.
+Windows x64 (portable `.zip`, plus an `.msi` installer once it lands in releases) or `.tar.gz`
+archives for Linux x64 or arm64 (Raspberry Pi 4/5 with 64-bit OS) and macOS Intel or Apple
+silicon. Every release includes `SHA256SUMS` and build provenance attestations; see
+[Verify your download](#verify-your-download).
+
+Windows files are signed through SignPath Foundation once approved. Until then they are
+unsigned, and checksum or attestation verification is available for all downloads.
 
 To build from source you need [Rust](https://rustup.rs) (stable).
 
@@ -91,6 +96,44 @@ On Linux, install the ALSA headers first: `sudo apt install libasound2-dev`.
 Settings live in the `ui24r-midi-mapper` folder of your user configuration directory
 (for example `~/.config/ui24r-midi-mapper/` on Linux), one file per profile in `profiles/`.
 Settings saved by an earlier version are kept as the `default` profile.
+
+## Verify your download
+
+Download the release archive and `SHA256SUMS` from the same release, then check the hash
+against the line for your file.
+
+On Windows, in PowerShell, from the folder holding both files:
+
+```powershell
+Get-FileHash .\ui24r-midi-mapper-v0.1.0-windows-x86_64.zip -Algorithm SHA256
+```
+
+Compare the `Hash` value with the checksum in `SHA256SUMS`. On Linux or macOS:
+
+```sh
+sha256sum -c SHA256SUMS
+```
+
+On macOS use `shasum -a 256 -c SHA256SUMS` if `sha256sum` is unavailable.
+
+You can also verify GitHub's build provenance attestation for any release file with the
+[GitHub CLI](https://cli.github.com):
+
+```sh
+gh attestation verify --owner oliverhruby <file>
+```
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+- Committers and reviewers: Oliver Hruby (`@oliverhruby`, repository owner)
+- Approvers: Oliver Hruby (`@oliverhruby`)
+
+This is a solo maintainer project. Binaries are built from source in GitHub Actions, and
+each release requires manual approval by the maintainer before signing.
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. It only connects to the mixer address you enter and the MIDI devices you select.
 
 ## How it works
 

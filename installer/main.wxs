@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WiX v5 installer for UI24R MIDI Mapper.
+  Build with:
+    wix build installer/main.wxs -arch x64 -d Version=<version> -d SourceDir=<staging-dir> -o <output>.msi
+
+  System changes (announced by Windows Installer and removed on uninstall):
+    - files installed under Program Files\UI24R MIDI Mapper
+    - a Start Menu shortcut under Programs\UI24R MIDI Mapper
+    - an entry in Apps & features for clean uninstall via MSI
+  No PATH changes, services, drivers, or other system modifications.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="UI24R MIDI Mapper"
+           Manufacturer="Oliver Hruby"
+           Version="$(var.Version)"
+           UpgradeCode="F6A362F1-AB54-4621-B59F-085E8FEDA1B3"
+           Scope="perMachine"
+           Language="1033">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of UI24R MIDI Mapper is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Feature Id="Complete" Title="UI24R MIDI Mapper" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+    </Feature>
+
+    <ComponentGroup Id="ProductComponents">
+      <ComponentRef Id="Executable" />
+      <ComponentRef Id="Readme" />
+      <ComponentRef Id="License" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="UI24R MIDI Mapper">
+        <Component Id="Executable" Guid="*">
+          <File Id="MapperExe"
+                Name="ui24r-midi-mapper.exe"
+                Source="$(var.SourceDir)\ui24r-midi-mapper.exe"
+                KeyPath="yes" />
+        </Component>
+        <Component Id="Readme" Guid="*">
+          <File Id="ReadmeFile" Name="README.md" Source="$(var.SourceDir)\README.md" KeyPath="yes" />
+        </Component>
+        <Component Id="License" Guid="*">
+          <File Id="LicenseFile" Name="LICENSE" Source="$(var.SourceDir)\LICENSE" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="UI24R MIDI Mapper">
+        <Component Id="StartMenuShortcut" Guid="*">
+          <Shortcut Id="AppStartMenuShortcut"
+                    Name="UI24R MIDI Mapper"
+                    Description="Map MIDI controllers to a Soundcraft Ui24R mixer"
+                    Target="[INSTALLFOLDER]ui24r-midi-mapper.exe"
+                    WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveStartMenuFolder" Directory="ApplicationProgramsFolder" On="uninstall" />
+          <RegistryValue Root="HKCU"
+                         Key="Software\Oliver Hruby\UI24R MIDI Mapper"
+                         Name="StartMenuShortcut"
+                         Type="integer"
+                         Value="1"
+                         KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+  </Package>
+</Wix>
