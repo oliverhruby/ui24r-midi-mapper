@@ -142,27 +142,38 @@ jobs:
   sign:
     name: Sign Windows installer (SignPath)
     needs: build
-    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' && secrets.SIGNPATH_API_TOKEN != '' }}
+    # secrets cannot be referenced in jobs.<job_id>.if, so the API token is
+    # passed through job env and checked per step instead.
+    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
+    env:
+      SIGNPATH_CONFIGURED: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
+      - name: Skip signing if API token is not configured
+        if: env.SIGNPATH_CONFIGURED != 'true'
+        run: echo "::warning::SIGNPATH_API_TOKEN is not set; releasing the unsigned MSI."
       - uses: actions/download-artifact@v8
+        if: env.SIGNPATH_CONFIGURED == 'true'
         with:
           name: windows-x86_64-msi
           path: unsigned
       - name: Upload exact unsigned MSI for SignPath connector
         id: upload-unsigned-msi
+        if: env.SIGNPATH_CONFIGURED == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: signpath-unsigned-msi
           path: unsigned/ui24r-midi-mapper-*.msi
           if-no-files-found: error
       - name: Submit SignPath signing request
+        if: env.SIGNPATH_CONFIGURED == 'true'
         uses: signpath/github-action-submit-signing-request@v3
         with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
@@ -170,6 +181,7 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: signed
       - name: Replace MSI artifact with signed MSI
+        if: env.SIGNPATH_CONFIGURED == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64-msi
@@ -191,8 +203,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
-          # Exclude the SignPath connector's unsigned input artifact from the release.
-          exclude: signpath-unsigned-msi
+          # Release artifacts only; the SignPath connector's unsigned input
+          # (signpath-unsigned-msi) does not match this pattern.
+          pattern: '{linux,macos,windows}-*'
           merge-multiple: true
       - name: Checksums
         working-directory: dist
