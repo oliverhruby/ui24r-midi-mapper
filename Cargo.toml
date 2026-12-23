@@ -1,6 +1,6 @@
 [package]
 name = "ui24r-midi-mapper"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Map MIDI controllers to a Soundcraft Ui24R mixer"
 license = "MIT"
