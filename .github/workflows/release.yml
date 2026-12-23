@@ -3,7 +3,7 @@
 #   2. runs the full test suite on all three operating systems
 #   3. builds every platform (Linux x64/arm64 for the Raspberry Pi, macOS Intel/Apple silicon, Windows)
 #   4. packages each build with its licence and README, and writes SHA256SUMS
-#   5. signs build provenance so anyone can verify where a file came from
+#   5. signs build provenance on public repos so anyone can verify where a file came from
 #   6. publishes a GitHub Release with auto-generated notes
 name: Release
 
@@ -123,7 +123,10 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+      # GitHub only allows build provenance attestations on public repos for personal accounts.
+      # Skip on private repos so the release can still be published with checksums and binaries.
       - uses: actions/attest-build-provenance@v4
+        if: ${{ github.event.repository.private == false }}
         with:
           subject-path: "dist/*"
       - name: Create release
