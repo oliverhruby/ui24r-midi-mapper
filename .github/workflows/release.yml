@@ -132,13 +132,16 @@ jobs:
 
   # Optional SignPath Foundation signing, skipped until configured.
   # Create the repository variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and
-  # SIGNPATH_SIGNING_POLICY_SLUG plus the secret SIGNPATH_API_TOKEN only after SignPath
+  # SIGNPATH_SIGNING_POLICY_SLUG (plus optional SIGNPATH_ARTIFACT_CONFIGURATION_SLUG)
+  # and the secret SIGNPATH_API_TOKEN only after SignPath
   # Foundation has approved the project. SignPath's GitHub connector needs the exact
   # unsigned artifact uploaded via actions/upload-artifact before submitting a signing
-  # request (using that step's artifact-id output). Configure the SignPath artifact
-  # configuration to sign the MSI (and optionally the portable exe/zip) via a
-  # subtractive/archiving rule before release publication; until then the release
-  # publishes the unsigned MSI and portable ZIP as before.
+  # request (using that step's artifact-id output). A ready-to-use artifact
+  # configuration matching the PE metadata in build.rs and the MSI in
+  # installer/main.wxs is in installer/signpath-artifact-config.xml; its `version`
+  # parameter is supplied below. SignPath can also be configured to sign the
+  # portable exe/zip. Until SignPath is configured the release publishes the
+  # unsigned MSI and portable ZIP as before.
   sign:
     name: Sign Windows installer (SignPath)
     needs: build
@@ -156,6 +159,10 @@ jobs:
       - name: Skip signing if API token is not configured
         if: env.SIGNPATH_CONFIGURED != 'true'
         run: echo "::warning::SIGNPATH_API_TOKEN is not set; releasing the unsigned MSI."
+      - name: Determine version for SignPath metadata restrictions
+        id: version
+        if: env.SIGNPATH_CONFIGURED == 'true'
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8
         if: env.SIGNPATH_CONFIGURED == 'true'
         with:
@@ -178,6 +185,9 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
           github-artifact-id: ${{ steps.upload-unsigned-msi.outputs.artifact-id }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'default' }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
           wait-for-completion: true
           output-artifact-directory: signed
       - name: Replace MSI artifact with signed MSI

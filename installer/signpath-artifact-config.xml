@@ -1,0 +1,30 @@
+<!--
+  Example SignPath Foundation artifact configuration for the Windows MSI.
+
+  The GitHub connector submits actions/upload-artifact output, which is a ZIP
+  archive containing the MSI, so the root element is <zip-file>.
+
+  In SignPath.io: create an Artifact Configuration for the GitHub.com trusted
+  build system using this XML, then set the signing policy's artifact
+  configuration and require manual approval for each signing request.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <msi-file path="ui24r-midi-mapper-*.msi" subject="UI24R MIDI Mapper" author="Oliver Hruby">
+      <!-- Requires all PE files in the MSI to carry the metadata set by build.rs. -->
+      <pe-file-set product-name="UI24R MIDI Mapper" product-version="${version}"
+                   file-version="${version}" company-name="Oliver Hruby"
+                   copyright="Copyright (c) Oliver Hruby. MIT License."
+                   original-filename="ui24r-midi-mapper.exe">
+        <include path="ui24r-midi-mapper.exe" />
+        <for-each>
+          <authenticode-sign />
+        </for-each>
+      </pe-file-set>
+      <authenticode-sign /> <!-- Finally sign the MSI file itself. -->
+    </msi-file>
+  </zip-file>
+</artifact-configuration>
