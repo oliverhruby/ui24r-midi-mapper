@@ -131,29 +131,30 @@ jobs:
           if-no-files-found: error
 
   # Optional SignPath Foundation signing, skipped until configured.
-  # Create the repository variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and
-  # SIGNPATH_SIGNING_POLICY_SLUG (plus optional SIGNPATH_ARTIFACT_CONFIGURATION_SLUG)
-  # and the secret SIGNPATH_API_TOKEN only after SignPath
-  # Foundation has approved the project. SignPath's GitHub connector needs the exact
-  # unsigned artifact uploaded via actions/upload-artifact before submitting a signing
-  # request (using that step's artifact-id output). A ready-to-use artifact
-  # configuration matching the PE metadata in build.rs and the MSI in
-  # installer/main.wxs is in installer/signpath-artifact-config.xml; its `version`
-  # parameter is supplied below. SignPath can also be configured to sign the
-  # portable exe/zip. Until SignPath is configured the release publishes the
-  # unsigned MSI and portable ZIP as before.
+  # Placeholder repository variables and the secret have been created so you can fill
+  # in the values in GitHub Settings > Secrets and variables > Actions after SignPath
+  # Foundation approves the project: SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG,
+  # SIGNPATH_SIGNING_POLICY_SLUG, SIGNPATH_ARTIFACT_CONFIGURATION_SLUG (optional),
+  # SIGNPATH_API_TOKEN, and SIGNPATH_ENABLED (set to 'true' once filled in).
+  # SignPath's GitHub connector needs the exact unsigned artifact uploaded via
+  # actions/upload-artifact before submitting a signing request (using that step's
+  # artifact-id output). A ready-to-use artifact configuration matching the PE
+  # metadata in build.rs and the MSI in installer/main.wxs is in
+  # installer/signpath-artifact-config.xml; its `version` parameter is supplied
+  # below. SignPath can also be configured to sign the portable exe/zip.
+  # Until SignPath is enabled the release publishes the unsigned MSI and ZIP.
   sign:
     name: Sign Windows installer (SignPath)
     needs: build
     # secrets cannot be referenced in jobs.<job_id>.if, so the API token is
     # passed through job env and checked per step instead.
-    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
+    if: ${{ vars.SIGNPATH_ENABLED == 'true' && vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' && vars.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     env:
-      SIGNPATH_CONFIGURED: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+      SIGNPATH_CONFIGURED: ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_API_TOKEN != 'FILL_ME_IN' }}
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - name: Skip signing if API token is not configured
