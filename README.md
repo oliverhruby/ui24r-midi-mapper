@@ -139,15 +139,67 @@ This program will not transfer any information to other networked systems unless
 
 ## How it works
 
-```
-MIDI controller ─▶ midi ─▶ engine ─▶ mapping ─▶ link ──WebSocket──▶ Ui24R
-                             │                    ▲
-                             └──▶ window          └── last known mixer state
+```mermaid
+flowchart LR
+    MIDI["MIDI controller"] --> MIDIparse["MIDI parsing"]
+    MIDIparse --> Engine["Mapping engine"]
+    Engine --> Link["Mixer link"]
+    Link -.-> Mixer["Ui24R mixer WebSocket :80"]
+    Engine -.-> Window["App window"]
+    Window -.-> Link
+    Link -.-> State["Last known mixer state"]
+    Engine -.-> Learn["Learn mode no mixer traffic"]
 ```
 
 The Ui24R is controlled over a WebSocket on port 80, the same channel its own web page
 uses. A MIDI event is mapped and written to the socket on the MIDI thread, so redrawing
-the window never delays a fader.
+the window never delays a fader. While **Learn mode** is on, moved controls are recorded
+as mappings but nothing is sent to the mixer.
+
+## Screenshots
+
+No screenshots yet — contributions welcome. To add one, run the app, capture the window,
+and place it under `docs/screenshots/`. A placeholder layout:
+
+```
+┌─────────────────────────────────────────────────────┐
+│  UI24R MIDI Mapper                 [●] Mixer: 192.168.1.50 │
+├─────────────────────────────────────────────────────┤
+│  Mapping                              Target        │
+│  ─────                              ──────        │
+│  CC 7, ch 1                         Input 1 Fader   │
+│  Note 36, ch 1                      Input 1 Mute    │
+│  CC 10, ch 1                        Input 2 Pan     │
+├─────────────────────────────────────────────────────┤
+│  [Learn]                                         ● Mixer: connected   │
+└─────────────────────────────────────────────────────┘
+```
+
+## Mapping rules
+
+These rules come from `specs/midi-mapping.md` and are enforced by the mapping engine (each has an automated test):
+
+### Faders and knobs (CC)
+- Values are scaled from the controller's `0..127` to the mixer's `0..1`.
+- CC `0` → mixer `0`, CC `127` → mixer `1`, CC `64` → mixer `0.504`.
+- A value equal to the mixer's last known value is **not** re-sent (no redundant commands).
+
+### Mute buttons
+- A press is a Note On, or a CC value of `64` or more.
+- Pressing flips the channel's last known mute state: unmuted → `1`, muted → `0`.
+- Releases (CC below `64`) are ignored.
+- If nothing is known about the channel, it counts as unmuted.
+
+### Matching
+- A mapping reacts only to its own message type, MIDI channel, and number.
+- CC `7` on channel `1` does **not** match CC `7` on channel `2`.
+- Unmapped controls do nothing.
+- One control can map to several targets; all receive a command.
+
+### Learn mode
+- Move a control to map it: a CC goes to the first unmapped Input fader; a note goes to the first unmapped Input mute.
+- A control already mapped is **reused**, not duplicated.
+- While learning, nothing is sent to the mixer — the window is still told about the event.
 
 | Path | Purpose |
 |---|---|
