@@ -84,7 +84,9 @@ silicon. Every release includes `SHA256SUMS` and build provenance attestations; 
 [Verify your download](#verify-your-download).
 
 Windows files are signed through SignPath Foundation once approved. Until then they are
-unsigned, and checksum or attestation verification is available for all downloads.
+unsigned, so Windows SmartScreen will show “Unknown publisher” on first launch — click
+**More info → Run anyway**. Verify the download against `SHA256SUMS` from the same release
+before running.
 
 To build from source you need [Rust](https://rustup.rs) (stable).
 
@@ -149,7 +151,7 @@ the window never delays a fader.
 
 | Path | Purpose |
 |---|---|
-| `openspec/specs/` | **The specs.** What the app does, as requirements and scenarios |
+| `specs/` | **The specs.** What the app does, as requirements and scenarios |
 | `src/protocol.rs` | Wire format and the list of controllable parameters |
 | `src/midi.rs` | MIDI parsing and controller selection |
 | `src/mapping.rs` | Mapping rules and Learn (pure functions) |
@@ -170,7 +172,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the pull request and release process,
 
 This project is spec-driven. To change behaviour:
 
-1. Edit the matching `openspec/specs/<capability>/spec.md` (see [`openspec/README.md`](openspec/README.md)).
+1. Edit the matching `specs/<capability>/spec.md` (see [`specs/README.md`](specs/README.md)).
 2. Add a test for each new scenario, marked `// Scenario: <exact name>`.
 3. Make it pass.
 
