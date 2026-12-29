@@ -1,5 +1,5 @@
 //! Running a profile without a window, against a fake mixer.
-//! Spec: `openspec/specs/headless/spec.md`.
+//! Spec: `specs/headless.md`.
 
 mod common;
 

@@ -1,4 +1,4 @@
-//! The window. Spec: `openspec/specs/user-interface/spec.md`.
+//! The window. Spec: `specs/user-interface.md`.
 //!
 //! Everything lives on one screen: controller and mixer status on top, the mapping list in
 //! the middle, Learn at the bottom. Settings save themselves.
@@ -9,6 +9,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::tray::{Action as TrayAction, Tray};
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Margin, RichText, Sense, TextStyle, Theme, Vec2,
 };
@@ -56,6 +57,8 @@ pub struct App {
     last_message: Option<String>,
     toast: Option<(String, Instant)>,
     last_change: Option<Instant>,
+    tray: Option<Tray>,
+    quitting: bool,
 }
 
 enum ProfileAction {
@@ -92,6 +95,19 @@ impl App {
         let notify: Notify = Arc::new(move || ctx.request_repaint());
         let (engine, events) = Engine::new(&loaded.config, notify);
         let controller = Controller::new(Arc::clone(&engine));
+        let mut notice = loaded.notice;
+        let tray = match Tray::new(cc.egui_ctx.clone()) {
+            Ok(tray) => Some(tray),
+            Err(error) => {
+                let tray_notice =
+                    format!("System tray unavailable: {error}. Closing will exit the app.");
+                notice = Some(match notice {
+                    Some(existing) => format!("{existing} {tray_notice}"),
+                    None => tray_notice,
+                });
+                None
+            }
+        };
 
         let mut app = App {
             root,
@@ -99,7 +115,7 @@ impl App {
             profiles: Vec::new(),
             host_input: loaded.config.mixer_host.clone(),
             config: loaded.config,
-            notice: loaded.notice,
+            notice,
             engine,
             events,
             controller,
@@ -111,6 +127,8 @@ impl App {
             last_message: None,
             toast: None,
             last_change: None,
+            tray,
+            quitting: false,
         };
         if let Some(root) = &app.root {
             // Make sure the profile shows up in lists from the first run.
@@ -285,6 +303,8 @@ impl App {
             .num_columns(3)
             .spacing([16.0, 10.0])
             .show(ui, |ui| {
+                ui.spacing_mut().interact_size.y = 28.0;
+
                 ui.label("Profile");
                 self.profile_picker(ui);
                 self.profile_actions(ui);
@@ -297,10 +317,10 @@ impl App {
                 ui.end_row();
 
                 ui.label("Mixer");
-                let host = ui.add(
+                let host = ui.add_sized(
+                    [300.0, ui.spacing().interact_size.y],
                     egui::TextEdit::singleline(&mut self.host_input)
-                        .hint_text("Mixer IP address, e.g. 192.168.1.50")
-                        .desired_width(300.0),
+                        .hint_text("Mixer IP address, e.g. 192.168.1.50"),
                 );
                 if host.lost_focus() {
                     self.apply_host();
@@ -570,6 +590,34 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let tray_actions = self
+            .tray
+            .as_ref()
+            .map(Tray::take_actions)
+            .unwrap_or_default();
+        for action in tray_actions {
+            match action {
+                TrayAction::Show => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                TrayAction::Quit => {
+                    self.quitting = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
+        if ctx.input(|input| input.viewport().close_requested())
+            && should_hide_to_tray(self.tray.is_some(), self.quitting)
+        {
+            if self.last_change.is_some() {
+                self.save_now();
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
+
         self.drain_events();
         if self
             .last_scan
@@ -619,6 +667,10 @@ impl eframe::App for App {
     }
 }
 
+fn should_hide_to_tray(tray_available: bool, quitting: bool) -> bool {
+    tray_available && !quitting
+}
+
 /// A coloured dot and a sentence. Colour is never the only signal.
 fn status(ui: &mut egui::Ui, color: Color32, text: &str) {
     ui.horizontal(|ui| {
@@ -657,4 +709,27 @@ fn apply_theme(ctx: &egui::Context) {
         style.spacing.item_spacing = Vec2::new(8.0, 6.0);
         style.spacing.button_padding = Vec2::new(12.0, 6.0);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_hide_to_tray;
+
+    #[test]
+    // Scenario: Closing the window hides the app when the tray is available
+    fn close_hides_only_when_the_tray_can_restore_the_app() {
+        assert!(should_hide_to_tray(true, false));
+    }
+
+    #[test]
+    // Scenario: Closing exits when the tray is unavailable
+    fn close_exits_if_tray_setup_failed() {
+        assert!(!should_hide_to_tray(false, false));
+    }
+
+    #[test]
+    // Scenario: Quitting from the tray exits instead of hiding
+    fn explicit_quit_does_not_get_intercepted() {
+        assert!(!should_hide_to_tray(true, true));
+    }
 }

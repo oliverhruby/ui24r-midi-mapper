@@ -1,5 +1,5 @@
 //! The real command line: exit codes, messages and what is printed where.
-//! Spec: `openspec/specs/headless/spec.md`.
+//! Spec: `specs/headless.md`.
 
 use std::fs;
 use std::path::Path;

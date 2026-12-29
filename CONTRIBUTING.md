@@ -1,18 +1,22 @@
 # Contributing
 
-This project is spec-driven. Read [`openspec/README.md`](openspec/README.md) first.
+Behavior changes start with the relevant spec in [`specs/`](specs/). Read
+[`specs/README.md`](specs/README.md) for the scenario and test conventions.
 
-## The workflow
+## Changes and pull requests
 
-1. Open an issue or discuss the change if it is large.
-2. Branch from `main`.
-3. If behaviour changes, update the spec in `openspec/specs/` **first**, then add a test per
-   scenario named `// Scenario: <name>`, then the code.
-4. Open a pull request. The title must follow Conventional Commits (`feat: …`, `fix: …`).
-5. All required checks must pass and one oliverhruby must approve (see `.github/CODEoliverhrubyS`).
-6. Merge with squash.
+1. Start a branch from `main`, named for the work (for example `feat/system-tray` or
+   `fix/reconnect`).
+2. For behavior changes, update the spec first, then add a matching scenario test and
+   implement the behavior.
+3. Use Conventional Commit messages, such as `feat: add tray controls` or
+   `fix(midi): reconnect after unplug`.
+4. Describe the reason and changes in the PR. Link the affected specs, summarize the tests
+   and checks run, and report manual UI or hardware checks.
+5. Merge only after required CI and Security checks pass and the required review is approved.
+   The squash commit uses the Conventional Commit PR title.
 
-## Running the checks yourself
+## Checks
 
 ```sh
 cargo fmt --all --check
@@ -20,31 +24,8 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --all-targets --locked
 ```
 
-Install `cargo-deny` to run the dependency policy: `cargo install cargo-deny && cargo deny check`.
-
-## Branch protection (set once, on GitHub)
-
-Settings → Branches → Add rule for `main`:
-
-- Require a pull request before merging, with **1 approval** and **review from Code oliverhrubys**
-- Dismiss stale approvals when new commits are pushed
-- Require status checks to pass, and mark these as required:
-  - `Format and lint`
-  - `Test (ubuntu-latest)`, `Test (macos-latest)`, `Test (windows-latest)`
-  - `Build (x86_64-unknown-linux-gnu)`, `Build (aarch64-unknown-linux-gnu)`,
-    `Build (aarch64-apple-darwin)`, `Build (x86_64-apple-darwin)`, `Build (x86_64-pc-windows-msvc)`
-  - `Every spec scenario has a test`
-  - `Dependency policy (cargo-deny)`
-  - `Trivy (vulnerabilities, secrets, misconfig)`
-  - `CodeQL (Rust)`
-  - `Dependency review`
-  - `PR title`
-- Require branches to be up to date before merging
-- Block force pushes and deletions
-
-Also enable: Settings → Code security → Dependabot alerts, Dependabot security updates,
-and secret scanning with push protection. Code scanning results (Trivy, CodeQL) need GitHub
-Advanced Security on private repositories; they are free on public ones.
+Run `cargo deny check` for dependency policy checks; install it with
+`cargo install cargo-deny --locked` if needed.
 
 ## Releasing
 
@@ -59,8 +40,3 @@ Advanced Security on private repositories; they are free on public ones.
    Tags with a `-` (such as `v0.2.0-rc1`) are marked as pre-releases.
 
 Verify a download: `gh attestation verify <file> --repo <oliverhruby>/ui24r-midi-mapper`
-
-## Who reviews
-
-`.github/CODEoliverhrubyS` names the oliverhruby for every path. Replace `@oliverhruby` with your GitHub user or team
-before enabling branch protection, or the review requirement can't be satisfied.

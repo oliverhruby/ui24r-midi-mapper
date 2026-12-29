@@ -1,6 +1,6 @@
 //! Turning MIDI events into mixer commands, and learning new mappings.
 //!
-//! Spec: `openspec/specs/midi-mapping/spec.md`. Everything here is pure: no I/O, no threads.
+//! Spec: `specs/midi-mapping.md`. Everything here is pure: no I/O, no threads.
 
 use serde::{Deserialize, Serialize};
 

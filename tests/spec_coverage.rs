@@ -1,9 +1,3 @@
-//! Keeps the specs and the tests honest.
-//!
-//! Every `#### Scenario:` in `openspec/specs/*/spec.md` must have a test marked with
-//! the same name in a `// Scenario: <name>` comment, unless the scenario ends in `[manual]`.
-//! And every such comment must point at a scenario that exists.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,13 +31,13 @@ fn read_all(dirs: &[PathBuf], ext: &str) -> String {
 #[test]
 fn specs_and_tests_agree() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let specs = read_all(&[root.join("openspec/specs")], "md");
+    let specs = read_all(&[root.join("specs")], "md");
     let code = read_all(&[root.join("src"), root.join("tests")], "rs");
 
     let mut automated = BTreeSet::new();
     let mut all = BTreeSet::new();
     for line in specs.lines() {
-        if let Some(name) = line.strip_prefix("#### Scenario: ") {
+        if let Some(name) = line.trim().strip_prefix("Scenario: ") {
             let name = name.trim();
             all.insert(name.trim_end_matches("[manual]").trim().to_string());
             if !name.ends_with("[manual]") {
@@ -56,7 +50,7 @@ fn specs_and_tests_agree() {
     }
     assert!(
         !all.is_empty(),
-        "no scenarios found; is the spec folder missing?"
+        "no scenarios found; is the specs folder missing?"
     );
 
     let tested: BTreeSet<String> = code

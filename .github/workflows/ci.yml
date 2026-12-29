@@ -30,6 +30,15 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Validate pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! grep -Eq '^(feat|fix|perf|refactor|docs|test|build|ci|chore|security)(\([[:alnum:]._/-]+\))?!?: .+' <<< "$PR_TITLE"; then
+            echo "::error::Use a Conventional Commit title, e.g. 'feat: add system tray support'."
+            exit 1
+          fi
       - name: Install ALSA headers
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Formatting
@@ -63,8 +72,6 @@ jobs:
         include:
           - { target: x86_64-unknown-linux-gnu, runner: ubuntu-latest }
           - { target: aarch64-unknown-linux-gnu, runner: ubuntu-24.04-arm }
-          - { target: aarch64-apple-darwin, runner: macos-latest }
-          - { target: x86_64-apple-darwin, runner: macos-latest }
           - { target: x86_64-pc-windows-msvc, runner: windows-latest }
     steps:
       - uses: actions/checkout@v7
@@ -79,6 +86,22 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
+
+  build-macos:
+    name: Build macOS releases
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos
+      - name: Build Apple silicon release binary
+        run: cargo build --release --locked --target aarch64-apple-darwin
+      - name: Build Intel release binary
+        run: cargo build --release --locked --target x86_64-apple-darwin
 
   specs:
     name: Every spec scenario has a test

@@ -1,6 +1,6 @@
 //! The live connection to the mixer: connect, keep alive, reconnect, mirror mixer state.
 //!
-//! Spec: `openspec/specs/mixer-connection/spec.md`.
+//! Spec: `specs/mixer-connection.md`.
 //!
 //! One background thread owns the socket. Commands reach it through a channel, so sending
 //! never blocks the caller (the MIDI thread).
