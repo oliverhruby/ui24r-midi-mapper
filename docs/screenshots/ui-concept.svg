@@ -54,5 +54,7 @@
 
   <rect x="42" y="525" width="128" height="38" rx="6" fill="#f2a33a"/>
   <text x="106" y="550" fill="#17191c" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle">LEARN</text>
+  <rect x="184" y="525" width="150" height="38" rx="6" fill="#343940"/>
+  <text x="259" y="550" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="13" text-anchor="middle">Minimize to tray</text>
   <text x="990" y="550" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="12" text-anchor="end">Illustrative only - not a real screenshot</text>
 </svg>

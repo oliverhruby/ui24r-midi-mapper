@@ -1,10 +1,12 @@
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use eframe::egui;
+#[cfg(not(target_os = "macos"))]
+use tray_icon::menu::Menu;
 #[cfg(target_os = "macos")]
 use tray_icon::menu::Submenu;
-use tray_icon::menu::{ContextMenu, Menu, MenuEvent, MenuItem};
+use tray_icon::menu::{ContextMenu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 const SHOW_ID: &str = "show";
@@ -19,7 +21,7 @@ pub(crate) enum Action {
 
 pub(crate) struct Tray {
     _icon: TrayIcon,
-    actions: Receiver<Action>,
+    quit_requested: Arc<AtomicBool>,
 }
 
 impl Tray {
@@ -50,16 +52,16 @@ impl Tray {
             .build()
             .map_err(|error| error.to_string())?;
 
-        let (sender, actions) = channel();
-        let menu_sender = sender.clone();
+        let quit_requested = Arc::new(AtomicBool::new(false));
+        let menu_quit_requested = Arc::clone(&quit_requested);
         let menu_ctx = ctx.clone();
         MenuEvent::set_event_handler(Some(Arc::new(move |event| {
             if let Some(action) = menu_action(event.id.as_ref()) {
-                let _ = menu_sender.send(action);
-                menu_ctx.request_repaint();
+                apply_action(&menu_ctx, action, &menu_quit_requested);
             }
         })));
 
+        let icon_ctx = ctx;
         TrayIconEvent::set_event_handler(Some(move |event| {
             let clicked = matches!(
                 event,
@@ -73,20 +75,37 @@ impl Tray {
                 }
             );
             if clicked {
-                let _ = sender.send(Action::Show);
-                ctx.request_repaint();
+                show_window(&icon_ctx);
             }
         }));
 
         Ok(Self {
             _icon: tray_icon,
-            actions,
+            quit_requested,
         })
     }
 
-    pub(crate) fn take_actions(&self) -> Vec<Action> {
-        self.actions.try_iter().collect()
+    pub(crate) fn quit_requested(&self) -> bool {
+        self.quit_requested.load(Ordering::Acquire)
     }
+}
+
+fn apply_action(ctx: &egui::Context, action: Action, quit_requested: &AtomicBool) {
+    match action {
+        Action::Show => show_window(ctx),
+        Action::Quit => {
+            quit_requested.store(true, Ordering::Release);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            ctx.request_repaint();
+        }
+    }
+}
+
+fn show_window(ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    ctx.request_repaint();
 }
 
 fn menu_action(id: &str) -> Option<Action> {
@@ -124,5 +143,15 @@ mod tests {
         assert_eq!(menu_action(SHOW_ID), Some(Action::Show));
         assert_eq!(menu_action(QUIT_ID), Some(Action::Quit));
         assert_eq!(menu_action("other"), None);
+    }
+
+    #[test]
+    fn quit_action_marks_the_window_close_as_explicit() {
+        let ctx = egui::Context::default();
+        let quit_requested = AtomicBool::new(false);
+
+        apply_action(&ctx, Action::Quit, &quit_requested);
+
+        assert!(quit_requested.load(Ordering::Acquire));
     }
 }

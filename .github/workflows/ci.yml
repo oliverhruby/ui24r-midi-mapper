@@ -89,6 +89,7 @@ jobs:
 
   build-macos:
     name: Build macOS releases
+    needs: test
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7

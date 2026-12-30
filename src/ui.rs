@@ -9,7 +9,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::tray::{Action as TrayAction, Tray};
+use crate::tray::Tray;
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Margin, RichText, Sense, TextStyle, Theme, Vec2,
 };
@@ -58,7 +58,6 @@ pub struct App {
     toast: Option<(String, Instant)>,
     last_change: Option<Instant>,
     tray: Option<Tray>,
-    quitting: bool,
 }
 
 enum ProfileAction {
@@ -128,7 +127,6 @@ impl App {
             toast: None,
             last_change: None,
             tray,
-            quitting: false,
         };
         if let Some(root) = &app.root {
             // Make sure the profile shows up in lists from the first run.
@@ -177,6 +175,13 @@ impl App {
                 self.say(format!("Couldn't save settings: {e}"));
             }
         }
+    }
+
+    fn hide_to_tray(&mut self, ctx: &egui::Context) {
+        if self.last_change.is_some() {
+            self.save_now();
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
     }
 
     // ---- profiles ------------------------------------------------------------------
@@ -573,6 +578,19 @@ impl App {
                 }
             }
 
+            let tray_button = if self.tray.is_some() {
+                ui.button("Minimize to tray")
+                    .on_hover_text(
+                        "Hide this window; closing it also hides it. Choose Quit from the tray menu to exit.",
+                    )
+            } else {
+                ui.add_enabled(false, egui::Button::new("Minimize to tray"))
+                    .on_disabled_hover_text("System tray is unavailable")
+            };
+            if tray_button.clicked() {
+                self.hide_to_tray(ui.ctx());
+            }
+
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let toast = self
                     .toast
@@ -590,32 +608,12 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let tray_actions = self
-            .tray
-            .as_ref()
-            .map(Tray::take_actions)
-            .unwrap_or_default();
-        for action in tray_actions {
-            match action {
-                TrayAction::Show => {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                }
-                TrayAction::Quit => {
-                    self.quitting = true;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-            }
-        }
+        let quitting = self.tray.as_ref().is_some_and(Tray::quit_requested);
         if ctx.input(|input| input.viewport().close_requested())
-            && should_hide_to_tray(self.tray.is_some(), self.quitting)
+            && should_hide_to_tray(self.tray.is_some(), quitting)
         {
-            if self.last_change.is_some() {
-                self.save_now();
-            }
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.hide_to_tray(ctx);
         }
 
         self.drain_events();
