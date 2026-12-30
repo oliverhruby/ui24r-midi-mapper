@@ -1,14 +1,24 @@
 # User interface
 
-One window that explains itself. Plug in, type the mixer's address, move a control.
+The mapping workflow stays on one screen. Plug in, type the mixer's address, move a control.
+An About dialog is available for app identity and project information.
 
-## One screen
-The window SHALL show the controller, the mixer, the mapping list and the Learn button
-together, with no tabs, menus or dialogs.
+## One-screen mapping
+The main window SHALL show the controller, the mixer, the mapping list and the Learn button
+together without navigation or workflow dialogs.
 
 Scenario: Everything is visible at once [manual]
 - When: the app opens
 - Then: controller, mixer, mappings and Learn are all on screen
+
+## About
+The main window SHALL provide a clearly labeled About action. The About dialog SHALL show
+the app logo, name, version, author, and a link to the project repository.
+
+Scenario: About dialog shows app identity and repository [manual]
+- Given: the main window is open
+- When: About is selected
+- Then: the dialog shows the app logo, name, version, author, and a working repository link
 
 ## Visible status
 The window SHALL always show, in words and colour, whether the controller and the mixer are connected.

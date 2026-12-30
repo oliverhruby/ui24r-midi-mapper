@@ -59,6 +59,7 @@ pub struct App {
     last_change: Option<Instant>,
     tray: Option<Tray>,
     quitting: bool,
+    about_open: bool,
 }
 
 enum ProfileAction {
@@ -129,6 +130,7 @@ impl App {
             last_change: None,
             tray,
             quitting: false,
+            about_open: false,
         };
         if let Some(root) = &app.root {
             // Make sure the profile shows up in lists from the first run.
@@ -321,6 +323,16 @@ impl App {
     // ---- drawing -------------------------------------------------------------------
 
     fn header(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.heading(RichText::new("UI24R MIDI Mapper").strong());
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui.button("About").clicked() {
+                    self.about_open = true;
+                }
+            });
+        });
+        ui.add_space(8.0);
+
         if let Some(notice) = self.notice.clone() {
             ui.horizontal(|ui| {
                 ui.colored_label(ACCENT, notice);
@@ -361,6 +373,35 @@ impl App {
                 status(ui, color, text);
                 ui.end_row();
             });
+    }
+
+    fn about_dialog(&mut self, ctx: &egui::Context, id: egui::Id) {
+        let modal = egui::Modal::new(id).show(ctx, |ui| {
+            ui.set_width(360.0);
+            ui.horizontal(|ui| {
+                app_logo(ui);
+                ui.vertical(|ui| {
+                    ui.heading(RichText::new("UI24R MIDI Mapper").strong());
+                    ui.label(
+                        RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
+                            .color(MUTED),
+                    );
+                    ui.label(
+                        RichText::new(format!("By {}", env!("CARGO_PKG_AUTHORS"))).color(MUTED),
+                    );
+                });
+            });
+            ui.add_space(14.0);
+            ui.label("Map MIDI controllers to a Soundcraft Ui24R.");
+            ui.add_space(8.0);
+            ui.hyperlink_to("Project repository on GitHub", env!("CARGO_PKG_REPOSITORY"));
+            ui.add_space(14.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.button("Close").clicked()
+            })
+            .inner
+        });
+        self.about_open = !modal.inner && !modal.should_close();
     }
 
     fn profile_picker(&mut self, ui: &mut egui::Ui) {
@@ -685,12 +726,37 @@ impl eframe::App for App {
                     .inner_margin(Margin::symmetric(18, 14)),
             )
             .show(ui, |ui| self.mappings_view(ui));
+        if self.about_open {
+            self.about_dialog(ui.ctx(), ui.make_persistent_id("about-dialog"));
+        }
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         if self.last_change.is_some() {
             self.save_now();
         }
+    }
+}
+
+fn app_logo(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, egui::CornerRadius::same(10), FIELD);
+
+    for (track, position) in [(0.32, 0.65), (0.5, 0.38), (0.68, 0.52)] {
+        let x = rect.left() + rect.width() * track;
+        let y = rect.top() + rect.height() * position;
+        painter.line_segment(
+            [
+                egui::pos2(x, rect.top() + 11.0),
+                egui::pos2(x, rect.bottom() - 11.0),
+            ],
+            egui::Stroke::new(3.0, MUTED),
+        );
+        painter.line_segment(
+            [egui::pos2(x - 5.0, y), egui::pos2(x + 5.0, y)],
+            egui::Stroke::new(4.0, ACCENT),
+        );
     }
 }
 
