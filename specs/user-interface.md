@@ -119,6 +119,11 @@ Scenario: The tray menu resolves open and quit actions
 - When: Open or Quit is selected from the tray menu
 - Then: the corresponding window action is requested
 
+Scenario: Tray menu actions reach a hidden app
+- Given: the window is hidden to the tray
+- When: Open or Quit is selected from the tray menu
+- Then: the hidden app processes the action and restores the window or exits
+
 Scenario: Open from tray restores the hidden window [manual]
 - Given: the app is running in the system tray
 - When: Open is selected from the tray menu
@@ -128,3 +133,8 @@ Scenario: Clicking the tray icon restores the hidden window [manual]
 - Given: the app is running in the system tray
 - When: the tray icon is clicked
 - Then: the window becomes visible, unminimized and focused
+
+Scenario: Right-clicking the tray icon opens its menu without restoring the window
+- Given: the app is hidden in the tray
+- When: the tray icon is right-clicked and the pointer moves over the menu
+- Then: the window stays hidden until Open is selected

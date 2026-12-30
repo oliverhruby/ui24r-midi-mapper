@@ -9,7 +9,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::tray::Tray;
+use crate::tray::{Action, Tray};
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Margin, RichText, Sense, TextStyle, Theme, Vec2,
 };
@@ -58,6 +58,7 @@ pub struct App {
     toast: Option<(String, Instant)>,
     last_change: Option<Instant>,
     tray: Option<Tray>,
+    quitting: bool,
 }
 
 enum ProfileAction {
@@ -127,6 +128,7 @@ impl App {
             toast: None,
             last_change: None,
             tray,
+            quitting: false,
         };
         if let Some(root) = &app.root {
             // Make sure the profile shows up in lists from the first run.
@@ -182,6 +184,31 @@ impl App {
             self.save_now();
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+    }
+
+    fn handle_tray_actions(&mut self, ctx: &egui::Context) {
+        let actions = self
+            .tray
+            .as_ref()
+            .map(Tray::take_actions)
+            .unwrap_or_default();
+
+        for action in actions {
+            match action {
+                Action::Show => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                Action::Quit => {
+                    self.quitting = true;
+                    if self.last_change.is_some() {
+                        self.save_now();
+                    }
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
     }
 
     // ---- profiles ------------------------------------------------------------------
@@ -355,7 +382,7 @@ impl App {
 
     fn profile_actions(&mut self, ui: &mut egui::Ui) {
         let mut action = None;
-        let name_id = egui::Id::new("save-as-name");
+        let name_id = ui.make_persistent_id("save-as-name");
         ui.horizontal(|ui| {
             if let Some(text) = self.save_as.as_mut() {
                 let edit = ui.add(
@@ -607,10 +634,10 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let quitting = self.tray.as_ref().is_some_and(Tray::quit_requested);
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.handle_tray_actions(ctx);
         if ctx.input(|input| input.viewport().close_requested())
-            && should_hide_to_tray(self.tray.is_some(), quitting)
+            && should_hide_to_tray(self.tray.is_some(), self.quitting)
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.hide_to_tray(ctx);
@@ -634,28 +661,30 @@ impl eframe::App for App {
             }
         }
 
+        let busy = self
+            .activity
+            .values()
+            .any(|(_, at)| at.elapsed() < Duration::from_millis(500));
+        ctx.request_repaint_after(Duration::from_millis(if busy { 60 } else { 1000 }));
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let frame = egui::Frame::new()
             .fill(PANEL)
             .inner_margin(Margin::symmetric(18, 14));
-        egui::TopBottomPanel::top("header")
+        egui::Panel::top("header")
             .frame(frame)
-            .show(ctx, |ui| self.header(ui));
-        egui::TopBottomPanel::bottom("footer")
+            .show(ui, |ui| self.header(ui));
+        egui::Panel::bottom("footer")
             .frame(frame)
-            .show(ctx, |ui| self.footer(ui));
+            .show(ui, |ui| self.footer(ui));
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
                     .fill(BG)
                     .inner_margin(Margin::symmetric(18, 14)),
             )
-            .show(ctx, |ui| self.mappings_view(ui));
-
-        let busy = self
-            .activity
-            .values()
-            .any(|(_, at)| at.elapsed() < Duration::from_millis(500));
-        ctx.request_repaint_after(Duration::from_millis(if busy { 60 } else { 1000 }));
+            .show(ui, |ui| self.mappings_view(ui));
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
