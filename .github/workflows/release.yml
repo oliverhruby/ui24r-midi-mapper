@@ -63,8 +63,6 @@ jobs:
         include:
           - { target: x86_64-unknown-linux-gnu, runner: ubuntu-latest, archive: tar.gz, label: linux-x86_64 }
           - { target: aarch64-unknown-linux-gnu, runner: ubuntu-24.04-arm, archive: tar.gz, label: linux-arm64 }
-          - { target: aarch64-apple-darwin, runner: macos-latest, archive: tar.gz, label: macos-arm64 }
-          - { target: x86_64-apple-darwin, runner: macos-latest, archive: tar.gz, label: macos-x86_64 }
           - { target: x86_64-pc-windows-msvc, runner: windows-latest, archive: zip, label: windows-x86_64, msi: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -131,6 +129,43 @@ jobs:
         with:
           name: ${{ matrix.label }}-msi
           path: ${{ env.MSI }}
+          if-no-files-found: error
+
+  build-macos:
+    name: Package macOS releases
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos
+      - name: Build Apple silicon release binary
+        run: cargo build --release --locked --target aarch64-apple-darwin
+      - name: Build Intel release binary
+        run: cargo build --release --locked --target x86_64-apple-darwin
+      - name: Package macOS releases
+        shell: bash
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            if [ "$target" = "aarch64-apple-darwin" ]; then
+              label=macos-arm64
+            else
+              label=macos-x86_64
+            fi
+            name="ui24r-midi-mapper-${GITHUB_REF_NAME}-${label}"
+            mkdir "$name"
+            cp "target/${target}/release/ui24r-midi-mapper" "$name/"
+            cp README.md LICENSE "$name/"
+            tar -czf "$name.tar.gz" "$name"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-releases
+          path: ui24r-midi-mapper-${{ github.ref_name }}-macos-*.tar.gz
           if-no-files-found: error
 
   # Optional SignPath Foundation signing, skipped until configured.
@@ -205,8 +240,8 @@ jobs:
 
   publish:
     name: Publish release
-    needs: [build, sign]
-    if: ${{ always() && needs.build.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
+    needs: [build, build-macos, sign]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-macos.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
