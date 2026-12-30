@@ -6,6 +6,7 @@
 // to a console, so on Windows use them from a debug build or Linux/macOS.)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tray;
 mod ui;
 
 use std::process::ExitCode;

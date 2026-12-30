@@ -1,6 +1,6 @@
 //! UI24R MIDI Mapper core: everything except the window.
 //!
-//! The behaviour of each module is specified in `openspec/specs/`.
+//! The behaviour of each module is specified in `specs/`.
 //!
 //! ```text
 //! MIDI controller ─▶ midi ─▶ engine ─▶ mapping ─▶ link ─▶ Ui24R

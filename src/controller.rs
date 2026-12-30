@@ -1,6 +1,6 @@
 //! Keeping connected to the right MIDI controller as it is plugged in and out.
 //!
-//! Spec: `openspec/specs/midi-input/spec.md` ("Controller connection").
+//! Spec: `specs/midi-input.md` ("Controller connection").
 
 use std::sync::Arc;
 

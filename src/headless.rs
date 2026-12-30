@@ -1,6 +1,6 @@
 //! Running a profile with no window.
 //!
-//! Spec: `openspec/specs/headless/spec.md`.
+//! Spec: `specs/headless.md`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;

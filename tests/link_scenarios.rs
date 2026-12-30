@@ -1,5 +1,5 @@
 //! End-to-end tests of the mixer link against a fake Ui24R (a local WebSocket server).
-//! Spec: `openspec/specs/mixer-connection/spec.md`.
+//! Spec: `specs/mixer-connection.md`.
 
 mod common;
 

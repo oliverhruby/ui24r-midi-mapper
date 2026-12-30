@@ -1,5 +1,5 @@
 //! The whole path from a MIDI event to the mixer, with a fake mixer and no hardware.
-//! Spec: `openspec/specs/midi-mapping/spec.md`.
+//! Spec: `specs/midi-mapping.md`.
 
 mod common;
 

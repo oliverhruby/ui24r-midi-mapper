@@ -1,6 +1,6 @@
 //! Saving and loading settings.
 //!
-//! Spec: `openspec/specs/configuration/spec.md`.
+//! Spec: `specs/configuration.md`.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

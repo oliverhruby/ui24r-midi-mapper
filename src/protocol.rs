@@ -1,6 +1,6 @@
 //! Wire format of the Soundcraft Ui24R WebSocket protocol, and what can be addressed on it.
 //!
-//! Spec: `openspec/specs/mixer-protocol/spec.md`.
+//! Spec: `specs/mixer-protocol.md`.
 
 use serde::{Deserialize, Serialize};
 

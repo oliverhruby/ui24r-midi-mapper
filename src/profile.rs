@@ -1,6 +1,6 @@
 //! Named setups ("profiles"): one settings file each.
 //!
-//! Spec: `openspec/specs/profiles/spec.md`.
+//! Spec: `specs/profiles.md`.
 //!
 //! ```text
 //! <settings folder>/

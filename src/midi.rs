@@ -1,6 +1,6 @@
 //! MIDI input: understanding messages and connecting to a controller.
 //!
-//! Spec: `openspec/specs/midi-input/spec.md`.
+//! Spec: `specs/midi-input.md`.
 
 use midir::{Ignore, MidiInput, MidiInputConnection};
 use serde::{Deserialize, Serialize};

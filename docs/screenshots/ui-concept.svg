@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="600" viewBox="0 0 1040 600" role="img" aria-labelledby="title description">
+  <title id="title">Conceptual UI24R MIDI Mapper preview</title>
+  <desc id="description">A labeled concept of the app window with profile controls, mixer and MIDI status, example mappings, and a Learn button. It is not a screenshot.</desc>
+  <rect width="1040" height="600" rx="18" fill="#17191c"/>
+  <rect x="18" y="18" width="1004" height="564" rx="12" fill="#202328" stroke="#3a3f47"/>
+
+  <rect x="18" y="18" width="1004" height="58" rx="12" fill="#25292f"/>
+  <path d="M18 64h1004v12H18z" fill="#25292f"/>
+  <circle cx="48" cy="47" r="7" fill="#f2a33a"/>
+  <text x="68" y="53" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="600">UI24R MIDI Mapper</text>
+  <text x="962" y="51" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="12" text-anchor="end">CONCEPT PREVIEW</text>
+
+  <text x="42" y="112" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600">PROFILE</text>
+  <rect x="42" y="124" width="265" height="42" rx="6" fill="#2a2e34"/>
+  <text x="58" y="151" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="15">default</text>
+  <path d="m282 140 7 8 7-8" fill="none" stroke="#aeb3bb" stroke-width="2"/>
+  <rect x="320" y="124" width="112" height="42" rx="6" fill="#343940"/>
+  <text x="376" y="150" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="14" text-anchor="middle">Save as...</text>
+  <rect x="444" y="124" width="92" height="42" rx="6" fill="#343940"/>
+  <text x="490" y="150" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="14" text-anchor="middle">Delete</text>
+
+  <rect x="42" y="187" width="464" height="86" rx="8" fill="#25292f"/>
+  <text x="62" y="216" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600">MIDI CONTROLLER</text>
+  <text x="62" y="247" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="16">nanoKONTROL2</text>
+  <circle cx="474" cy="230" r="6" fill="#7fd18b"/>
+
+  <rect x="522" y="187" width="476" height="86" rx="8" fill="#25292f"/>
+  <text x="542" y="216" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600">SOUNDCRAFT Ui24R</text>
+  <text x="542" y="247" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="16">192.168.1.50</text>
+  <circle cx="966" cy="230" r="6" fill="#f2a33a"/>
+
+  <text x="42" y="314" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600">MAPPINGS</text>
+  <rect x="42" y="328" width="956" height="38" rx="5" fill="#2a2e34"/>
+  <text x="62" y="353" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">CONTROL</text>
+  <text x="370" y="353" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">LEVEL</text>
+  <text x="526" y="353" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">MIXER TARGET</text>
+
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="14">
+    <path d="M42 378h956" stroke="#383d45"/>
+    <text x="62" y="406" fill="#e6e3dc">CC 7  /  CH 1</text>
+    <rect x="370" y="391" width="94" height="8" rx="4" fill="#383d45"/>
+    <rect x="370" y="391" width="62" height="8" rx="4" fill="#f2a33a"/>
+    <text x="526" y="406" fill="#e6e3dc">Input 1  /  Fader</text>
+    <path d="M42 423h956" stroke="#383d45"/>
+    <text x="62" y="451" fill="#e6e3dc">CC 10  /  CH 1</text>
+    <rect x="370" y="436" width="94" height="8" rx="4" fill="#383d45"/>
+    <rect x="370" y="436" width="38" height="8" rx="4" fill="#f2a33a"/>
+    <text x="526" y="451" fill="#e6e3dc">Input 1  /  Pan</text>
+    <path d="M42 468h956" stroke="#383d45"/>
+    <text x="62" y="496" fill="#e6e3dc">Note 36  /  CH 1</text>
+    <text x="370" y="496" fill="#aeb3bb">Button</text>
+    <text x="526" y="496" fill="#e6e3dc">Input 1  /  Mute</text>
+  </g>
+
+  <rect x="42" y="525" width="128" height="38" rx="6" fill="#f2a33a"/>
+  <text x="106" y="550" fill="#17191c" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle">LEARN</text>
+  <rect x="184" y="525" width="150" height="38" rx="6" fill="#343940"/>
+  <text x="259" y="550" fill="#e6e3dc" font-family="Segoe UI, Arial, sans-serif" font-size="13" text-anchor="middle">Minimize to tray</text>
+  <text x="990" y="550" fill="#aeb3bb" font-family="Segoe UI, Arial, sans-serif" font-size="12" text-anchor="end">Illustrative only - not a real screenshot</text>
+</svg>
