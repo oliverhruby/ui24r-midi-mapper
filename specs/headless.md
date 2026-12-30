@@ -2,6 +2,15 @@
 
 Run a saved profile with no window, for example on a Raspberry Pi in a rack that starts with the power.
 
+## Windows release command line
+Text commands launched from a terminal SHALL attach to that terminal and show their output in
+Windows release builds, which otherwise do not create a console window.
+
+Scenario: Windows release CLI prints in the terminal [manual]
+- Given: a Windows release executable is started from a terminal
+- When: `--help`, `profiles`, or `run` is invoked
+- Then: help, profile, or run output is visible in that terminal
+
 ## Run command
 `ui24r-midi-mapper run [PROFILE]` SHALL run the named profile without opening a window.
 Without a name it SHALL use the profile used last, or `default`.

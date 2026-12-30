@@ -23,14 +23,24 @@ Scenario: Save leaves no temporary file
 - When: settings are saved
 - Then: only `config.json` remains in the folder
 
+Scenario: Failed save is retried [manual]
+- Given: the settings folder cannot be written
+- When: a change is made and the folder later becomes writable
+- Then: the change is saved without another edit
+
 ## Damaged files are never lost
-If the settings file cannot be read, the system SHALL keep it as `config.json.bak`,
+If the settings file cannot be read, the system SHALL keep it under its original name with `.bak` added,
 start with defaults and tell the person.
 
 Scenario: Corrupt file is kept
 - Given: a settings file that is not valid JSON
 - When: settings are loaded
 - Then: defaults are used, a notice is returned and the old file is kept as `config.json.bak`
+
+Scenario: Backup notice names the damaged profile file
+- Given: a damaged settings file named `stage.json`
+- When: settings are loaded
+- Then: the notice names `stage.json.bak`
 
 ## Forward and backward compatibility
 The system SHALL read files that lack newer fields or contain unknown ones.

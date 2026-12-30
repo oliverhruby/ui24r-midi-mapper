@@ -2,6 +2,8 @@
 //!
 //! Spec: `specs/midi-mapping.md`. Everything here is pure: no I/O, no threads.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::midi::{Kind, MidiEvent, Source};
@@ -12,6 +14,35 @@ use crate::protocol::{round3, Param, Strip, Target};
 pub struct Mapping {
     pub source: Source,
     pub target: Target,
+    /// Fader and pan travel stops here, as a percent of the mixer's range.
+    #[serde(default = "full_range")]
+    pub max_percent: u8,
+}
+
+fn full_range() -> u8 {
+    100
+}
+
+impl Mapping {
+    pub fn new(source: Source, target: Target) -> Self {
+        Self {
+            source,
+            target,
+            max_percent: full_range(),
+        }
+    }
+
+    pub fn normalized(mut self) -> Self {
+        self.max_percent = self.max_percent.clamp(1, 100);
+        self.target = self.target.normalized();
+        if self.source.kind == Kind::Note {
+            if self.target.strip == Strip::Master {
+                self.target.strip = Strip::Input;
+            }
+            self.target.param = Param::Mute;
+        }
+        self
+    }
 }
 
 /// A value to send to the mixer.
@@ -21,21 +52,67 @@ pub struct Output {
     pub value: f32,
 }
 
+const PICKUP_WINDOW: f32 = 0.03;
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Pickup {
+    last: Option<f32>,
+    sent: Option<f32>,
+}
+
+#[derive(Debug, Default)]
+pub struct Memory {
+    down: HashMap<Source, bool>,
+    pickup: HashMap<(Source, String), Pickup>,
+}
+
+impl Pickup {
+    fn allows(&mut self, value: f32, current: Option<f32>, ceiling: f32) -> bool {
+        let last = self.last.replace(value);
+        let allowed = current.is_none_or(|current| {
+            let in_charge = self
+                .sent
+                .is_some_and(|sent| (sent - current).abs() < 0.0005);
+            let goal = current.min(ceiling);
+            in_charge
+                || (value - goal).abs() <= PICKUP_WINDOW
+                || last.is_some_and(|last| (last - goal) * (value - goal) <= 0.0)
+        });
+        self.sent = allowed.then_some(value);
+        allowed
+    }
+}
+
 /// Work out what to send for `event`. `known` looks up the mixer's last known value of a path.
 pub fn apply(
     mappings: &[Mapping],
     event: MidiEvent,
+    memory: &mut Memory,
     known: &dyn Fn(&str) -> Option<f32>,
 ) -> Vec<Output> {
     let source = event.source();
+    let down = event.is_press();
+    let was_down = memory.down.insert(source, down).unwrap_or(false);
+    let pressed = down && (source.kind == Kind::Note || !was_down);
     let mut out = Vec::new();
     for mapping in mappings.iter().filter(|m| m.source == source) {
         let path = mapping.target.path();
         let current = known(&path);
         let value = match mapping.target.param {
-            Param::Fader | Param::Pan => round3(f32::from(event.value()) / 127.0),
+            Param::Fader | Param::Pan => {
+                if source.kind == Kind::Note {
+                    continue;
+                }
+                let ceiling = f32::from(mapping.max_percent) / 100.0;
+                let value = round3(f32::from(event.value()) / 127.0 * ceiling);
+                let pickup = memory.pickup.entry((source, path.clone())).or_default();
+                if !pickup.allows(value, current, ceiling) {
+                    continue;
+                }
+                value
+            }
             Param::Mute => {
-                if !event.is_press() {
+                if !pressed {
                     continue;
                 }
                 let muted = current.is_some_and(|v| v >= 0.5);
@@ -69,7 +146,7 @@ pub fn learn(mappings: &mut Vec<Mapping>, source: Source) -> Learned {
         return Learned::Existing(i);
     }
     let target = default_target(source, mappings);
-    mappings.push(Mapping { source, target });
+    mappings.push(Mapping::new(source, target));
     Learned::Added(mappings.len() - 1)
 }
 
@@ -92,7 +169,6 @@ fn default_target(source: Source, existing: &[Mapping]) -> Target {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
 
     fn cc(channel: u8, control: u8, value: u8) -> MidiEvent {
         MidiEvent::Cc {
@@ -114,6 +190,7 @@ mod tests {
         Mapping {
             source: source(Kind::Cc, 1, number),
             target: Target::new(Strip::Input, input, Param::Fader),
+            max_percent: 100,
         }
     }
 
@@ -121,12 +198,13 @@ mod tests {
         Mapping {
             source,
             target: Target::new(Strip::Input, input, Param::Mute),
+            max_percent: 100,
         }
     }
 
     fn run(maps: &[Mapping], ev: MidiEvent, state: &[(&str, f32)]) -> Vec<Output> {
         let state: HashMap<String, f32> = state.iter().map(|(k, v)| (k.to_string(), *v)).collect();
-        apply(maps, ev, &|p| state.get(p).copied())
+        apply(maps, ev, &mut Memory::default(), &|p| state.get(p).copied())
     }
 
     #[test]
@@ -289,5 +367,69 @@ mod tests {
         let got = learn(&mut maps, source(Kind::Cc, 1, 7));
         assert_eq!(got, Learned::Existing(0));
         assert_eq!(maps.len(), 1);
+    }
+
+    fn sweep(map: Mapping, values: &[u8], start: Option<f32>) -> Vec<f32> {
+        let mut memory = Memory::default();
+        let mut state = start;
+        let mut sent = Vec::new();
+        for &value in values {
+            let path = map.target.path();
+            let known = |candidate: &str| (candidate == path).then_some(state).flatten();
+            let outputs = apply(&[map], cc(1, map.source.number, value), &mut memory, &known);
+            if let Some(output) = outputs.first() {
+                state = Some(output.value);
+                sent.push(output.value);
+            }
+        }
+        sent
+    }
+
+    #[test]
+    fn far_control_waits() {
+        // Scenario: A control far from the mixer's value does nothing
+        assert!(sweep(fader_map(7, 1), &[0, 20], Some(0.8)).is_empty());
+    }
+
+    #[test]
+    fn control_takes_over_when_it_crosses_the_mixer_value() {
+        // Scenario: A control takes over when it passes the mixer's value
+        assert_eq!(
+            sweep(fader_map(7, 1), &[0, 127, 0], Some(0.5)),
+            vec![1.0, 0.0]
+        );
+    }
+
+    #[test]
+    fn maximum_limits_control_travel() {
+        // Scenario: Maximum limits the travel
+        let map = Mapping {
+            max_percent: 50,
+            ..fader_map(7, 1)
+        };
+        assert_eq!(sweep(map, &[127], None), vec![0.5]);
+    }
+
+    #[test]
+    fn cc_mute_toggles_once_until_released() {
+        // Scenario: Sweeping a knob toggles once
+        let map = mute_map(source(Kind::Cc, 1, 7), 1);
+        let values = (64..=127).collect::<Vec<_>>();
+        assert_eq!(sweep(map, &values, Some(0.0)), vec![1.0]);
+    }
+
+    #[test]
+    fn note_mapping_cannot_drive_a_level() {
+        let mapping = Mapping::new(
+            source(Kind::Note, 1, 36),
+            Target::new(Strip::Input, 1, Param::Fader),
+        );
+        let event = MidiEvent::NoteOn {
+            channel: 1,
+            note: 36,
+            velocity: 100,
+        };
+        assert!(run(&[mapping], event, &[]).is_empty());
+        assert_eq!(mapping.normalized().target.param, Param::Mute);
     }
 }

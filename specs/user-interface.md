@@ -101,26 +101,21 @@ Scenario: Delete a profile [manual]
 - Then: the profile is gone and another one is selected
 
 ## System tray
-When a system tray is available, closing the window or choosing **Minimize to tray** SHALL
-hide it without stopping the app. The tray icon SHALL reopen the window and offer an explicit
-Quit action. If the tray is unavailable, the minimize action SHALL be disabled.
+When a system tray is available, choosing **Minimize to tray** SHALL hide the window without
+stopping the app. Closing the window SHALL exit the app. The tray icon SHALL reopen the window
+and offer an explicit Quit action. If the tray is unavailable, the minimize action SHALL be disabled.
 
 Scenario: Minimize button hides the window to the tray [manual]
 - Given: the system tray icon is available
 - When: Minimize to tray is clicked
 - Then: the window hides and the app keeps running
 
-Scenario: Closing the window hides the app when the tray is available
+Scenario: Closing the window exits the app [manual]
 - Given: the system tray icon is available
-- When: the window is closed
-- Then: the window hides and the app keeps running
-
-Scenario: Closing exits when the tray is unavailable
-- Given: the system tray could not be created
 - When: the window is closed
 - Then: the app exits normally
 
-Scenario: Quitting from the tray exits instead of hiding
+Scenario: Quitting from the tray exits instead of hiding [manual]
 - Given: the app is hidden in the tray
 - When: Quit is selected from the tray menu
 - Then: the app exits

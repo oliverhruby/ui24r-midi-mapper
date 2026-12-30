@@ -38,6 +38,7 @@ fn fader_on_cc7() -> Mapping {
             number: 7,
         },
         target: Target::new(Strip::Input, 1, Param::Fader),
+        max_percent: 100,
     }
 }
 
@@ -65,6 +66,7 @@ fn mute_button_follows_the_mixer() {
             number: 36,
         },
         target: Target::new(Strip::Input, 1, Param::Mute),
+        max_percent: 100,
     };
     let (engine, _events) = setup(vec![button], &mixer);
     mixer
@@ -96,9 +98,9 @@ fn learning_does_not_move_the_mixer() {
     engine.handle(ev);
     assert_eq!(events.recv_timeout(Duration::from_secs(1)), Ok(ev));
 
-    // Prove the silence: once learning ends, the very next command is the first one the
-    // mixer sees, so nothing was sent while learning.
+    // Let the learned movement settle before testing the next control move.
     engine.set_learning(false);
+    std::thread::sleep(Duration::from_millis(700));
     engine.handle(MidiEvent::Cc {
         channel: 1,
         control: 7,
@@ -106,4 +108,24 @@ fn learning_does_not_move_the_mixer() {
     });
     mixer.expect_frame("3:::SETD^i.0.mix^0");
     assert_eq!(engine.link().value("i.0.mix"), Some(0.0));
+}
+
+#[test]
+fn learning_movement_does_not_move_the_mixer() {
+    // Scenario: The learning movement does not move the mixer
+    let mixer = FakeMixer::start(BOTH);
+    let (engine, _events) = setup(vec![fader_on_cc7()], &mixer);
+    let event = |value| MidiEvent::Cc {
+        channel: 1,
+        control: 7,
+        value,
+    };
+    engine.set_learning(true);
+    engine.handle(event(10));
+    engine.set_learning(false);
+    engine.handle(event(20));
+    assert_eq!(engine.link().value("i.0.mix"), None);
+    std::thread::sleep(Duration::from_millis(700));
+    engine.handle(event(127));
+    mixer.expect_frame("3:::SETD^i.0.mix^1");
 }

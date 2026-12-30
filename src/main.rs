@@ -2,8 +2,8 @@
 //!
 //! No arguments opens the window. `run` and `profiles` work without one.
 
-// Keep the console window away on Windows release builds. (The command line modes print
-// to a console, so on Windows use them from a debug build or Linux/macOS.)
+// Keep the console window away on Windows release builds. Command-line use attaches to its
+// parent terminal before printing.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod tray;
@@ -34,7 +34,24 @@ enum Command {
     Profiles,
 }
 
+#[cfg(all(windows, not(debug_assertions)))]
+fn attach_console() {
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn AttachConsole(process_id: u32) -> i32;
+    }
+    // SAFETY: AttachConsole takes a process identifier and fails harmlessly without a console.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}
+
 fn main() -> ExitCode {
+    #[cfg(all(windows, not(debug_assertions)))]
+    if std::env::args_os().len() > 1 {
+        attach_console();
+    }
     let result = match Cli::parse().command {
         None => open_window(),
         Some(Command::Run { profile }) => run_headless(profile),

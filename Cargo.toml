@@ -2,6 +2,7 @@
 name = "ui24r-midi-mapper"
 version = "0.2.0"
 edition = "2021"
+rust-version = "1.95"
 description = "Map MIDI controllers to a Soundcraft Ui24R mixer"
 authors = ["Oliver Hruby"]
 repository = "https://github.com/oliverhruby/ui24r-midi-mapper"

@@ -73,6 +73,7 @@ fn one_mapping() -> Vec<Mapping> {
             number: 7,
         },
         target: Target::new(Strip::Input, 1, Param::Fader),
+        max_percent: 100,
     }]
 }
 

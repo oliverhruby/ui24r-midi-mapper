@@ -15,6 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
+use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Error as WsError, Message, WebSocket};
 
 use crate::protocol;
@@ -28,6 +29,7 @@ const CONNECT_TIMEOUT: Duration = Duration::from_millis(1500);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
 /// How often the socket is checked for incoming data when idle. Outgoing commands wake it at once.
 const POLL: Duration = Duration::from_millis(2);
+const MAX_UNSENT: usize = 16 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -233,7 +235,12 @@ fn upgrade(stream: TcpStream, host: &str, path: &str) -> Result<WebSocket<TcpStr
         .set_write_timeout(Some(HANDSHAKE_TIMEOUT))
         .map_err(io)?;
     let url = format!("ws://{host}{path}");
-    let (ws, _response) = tungstenite::client(url.as_str(), stream).map_err(|e| e.to_string())?;
+    let config = WebSocketConfig::default()
+        .write_buffer_size(0)
+        .max_write_buffer_size(MAX_UNSENT);
+    let (ws, _response) =
+        tungstenite::client::client_with_config(url.as_str(), stream, Some(config))
+            .map_err(|e| e.to_string())?;
     let socket = ws.get_ref();
     socket.set_read_timeout(None).map_err(io)?;
     socket.set_write_timeout(None).map_err(io)?;
