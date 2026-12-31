@@ -13,12 +13,13 @@ Scenario: Everything is visible at once [manual]
 
 ## About
 The main window SHALL provide a clearly labeled About action. The About dialog SHALL show
-the app logo, name, version, author, and a link to the project repository.
+the app logo, name, version, author, and the project repository URL as selectable plain
+text, not a hyperlink.
 
-Scenario: About dialog shows app identity and repository [manual]
+Scenario: About dialog shows app identity and repository URL [manual]
 - Given: the main window is open
 - When: About is selected
-- Then: the dialog shows the app logo, name, version, author, and a working repository link
+- Then: the dialog shows the app logo, name, version, author, and a copyable repository URL
 
 ## Visible status
 The window SHALL always show, in words and colour, whether the controller and the mixer are connected.

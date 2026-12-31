@@ -408,7 +408,7 @@ impl App {
             ui.add_space(14.0);
             ui.label("Map MIDI controllers to a Soundcraft Ui24R.");
             ui.add_space(8.0);
-            ui.hyperlink_to("Project repository on GitHub", env!("CARGO_PKG_REPOSITORY"));
+            ui.add(egui::Label::new(env!("CARGO_PKG_REPOSITORY")).selectable(true));
             ui.add_space(14.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.button("Close").clicked()
