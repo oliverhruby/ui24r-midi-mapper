@@ -2,7 +2,10 @@
 name = "ui24r-midi-mapper"
 version = "0.2.0"
 edition = "2021"
+rust-version = "1.95"
 description = "Map MIDI controllers to a Soundcraft Ui24R mixer"
+authors = ["Oliver Hruby"]
+repository = "https://github.com/oliverhruby/ui24r-midi-mapper"
 license = "MIT"
 readme = "README.md"
 keywords = ["midi", "soundcraft", "ui24r", "mixer"]
@@ -20,7 +23,14 @@ path = "src/main.rs"
 clap = { version = "4.6.10", features = ["derive"] }
 ctrlc = { version = "3.5.4", features = ["termination"] }
 dirs = "7.0.0"
-eframe = "0.33.3"
+eframe = { version = "0.38.1", default-features = false, features = [
+    "accesskit",
+    "default_fonts",
+    "glow",
+    "wayland",
+    "web_screen_reader",
+    "x11",
+] }
 midir = "0.11.2"
 parking_lot = "0.13.0"
 serde = { version = "1.0.230", features = ["derive"] }

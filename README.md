@@ -19,8 +19,8 @@ the messages between them.
 - **Control the mix:** faders and knobs can drive fader level or pan; buttons can toggle mute.
 - **Keep setups:** profiles save the mixer address, controller, and mappings for each setup.
 - **Recover automatically:** the app reconnects when the mixer or controller returns.
-- **Stay out of the way:** click **Minimize to tray** or close the window; reopen or quit from
-  the tray menu.
+- **Stay out of the way:** click **Minimize to tray** to keep running in the background. Close
+  the window to exit; reopen or quit a hidden app from the tray menu.
 
 ### Overview
 
@@ -74,9 +74,11 @@ may need an AppIndicator extension.
 3. Click **Learn**, move a fader, knob, or button, then choose a target for the new mapping.
    Changes save automatically.
 
-Faders and knobs can control fader level or pan; buttons toggle mute while following the
-mixer's current mute state. If the tray is unavailable, the app warns you and closing the
-window exits normally and the tray button is disabled.
+Faders and knobs can control fader level or pan. When mixer state is known, pickup waits
+until the control reaches or crosses that value to avoid a sudden jump; **Max** limits its
+range. Buttons toggle mute using the mixer's current state, and pads can only control mute.
+If the tray is unavailable, the app warns you, closing the window exits normally, and the
+tray button is disabled.
 
 ## Advanced
 

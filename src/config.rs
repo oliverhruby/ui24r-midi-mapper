@@ -50,7 +50,7 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 pub fn parse(text: &str) -> Result<Config, serde_json::Error> {
     let mut config: Config = serde_json::from_str(text)?;
     for m in &mut config.mappings {
-        m.target = m.target.normalized();
+        *m = m.normalized();
     }
     Ok(config)
 }
@@ -86,15 +86,19 @@ pub fn load(path: &Path) -> Loaded {
         Err(_) => {
             let backup = with_suffix(path, ".bak");
             let kept = fs::rename(path, &backup).is_ok();
-            let notice = if kept {
-                "Your settings file couldn't be read, so a fresh one was started. \
-                 The old file was kept as config.json.bak."
-            } else {
-                "Your settings file couldn't be read, so a fresh one was started."
-            };
+            let mut notice =
+                String::from("Your settings file couldn't be read, so a fresh one was started.");
+            if kept {
+                if let Some(name) = backup.file_name() {
+                    notice.push_str(&format!(
+                        " The old file was kept as {}.",
+                        name.to_string_lossy()
+                    ));
+                }
+            }
             Loaded {
                 config: Config::default(),
-                notice: Some(notice.to_string()),
+                notice: Some(notice),
             }
         }
     }
@@ -114,7 +118,8 @@ pub fn save(path: &Path, config: &Config) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::midi::{Kind, Source};
+    use crate::mapping::{self, Memory};
+    use crate::midi::{Kind, MidiEvent, Source};
     use crate::protocol::{Param, Strip, Target};
 
     fn sample() -> Config {
@@ -129,6 +134,7 @@ mod tests {
                     number: 7,
                 },
                 target: Target::new(Strip::Aux, 3, Param::Fader),
+                max_percent: 100,
             }],
         }
     }
@@ -181,6 +187,53 @@ mod tests {
             "{ not json"
         );
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn backup_notice_names_the_damaged_file() {
+        // Scenario: Backup notice names the damaged profile file
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("stage.json");
+        fs::write(&path, "{ not json").unwrap();
+        let loaded = load(&path);
+        assert!(loaded
+            .notice
+            .is_some_and(|notice| notice.contains("stage.json.bak")));
+    }
+
+    #[test]
+    fn old_mappings_keep_the_full_control_range() {
+        let config = parse(
+            r#"{"mappings":[{"source":{"kind":"cc","channel":1,"number":7},
+            "target":{"strip":"input","number":1,"param":"fader"}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(config.mappings[0].max_percent, 100);
+    }
+
+    #[test]
+    fn legacy_note_to_level_is_loaded_as_mute() {
+        // Scenario: A pad never drives a level
+        let config = parse(
+            r#"{"mappings":[{"source":{"kind":"note","channel":1,"number":36},
+            "target":{"strip":"input","number":1,"param":"fader"}}]}"#,
+        )
+        .unwrap();
+        let mapping = &config.mappings[0];
+        assert_eq!(mapping.target.param, Param::Mute);
+
+        let outputs = mapping::apply(
+            &config.mappings,
+            MidiEvent::NoteOn {
+                channel: 1,
+                note: 36,
+                velocity: 100,
+            },
+            &mut Memory::default(),
+            &|_| None,
+        );
+        assert_eq!(outputs.len(), 1);
+        assert_eq!(outputs[0].path, "i.0.mute");
     }
 
     #[test]

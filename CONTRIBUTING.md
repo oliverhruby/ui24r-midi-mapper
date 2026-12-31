@@ -7,7 +7,11 @@ Behavior changes start with the relevant spec in [`specs/`](specs/). Read
 
 1. Start a branch from `main`, named for the work (for example `feat/system-tray` or
    `fix/reconnect`).
-2. For behavior changes, update the spec first, then add a matching scenario test and
+2. For behavior changes, define observable behavior in the relevant spec first. For
+   non-trivial changes, record the technical approach in
+   [`designs/architecture.md`](designs/architecture.md) before implementation; add a
+   separate design note only for a substantial, distinct technical design. For a local fix
+   with no design impact, leave the design unchanged. Then add matching scenario tests and
    implement the behavior.
 3. Use Conventional Commit messages, such as `feat: add tray controls` or
    `fix(midi): reconnect after unplug`.

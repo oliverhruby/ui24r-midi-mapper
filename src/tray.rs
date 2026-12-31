@@ -1,7 +1,8 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use eframe::egui;
+use parking_lot::Mutex;
 #[cfg(not(target_os = "macos"))]
 use tray_icon::menu::Menu;
 #[cfg(target_os = "macos")]
@@ -21,7 +22,7 @@ pub(crate) enum Action {
 
 pub(crate) struct Tray {
     _icon: TrayIcon,
-    quit_requested: Arc<AtomicBool>,
+    actions: Arc<Mutex<VecDeque<Action>>>,
 }
 
 impl Tray {
@@ -48,63 +49,51 @@ impl Tray {
         let tray_icon = TrayIconBuilder::new()
             .with_tooltip("UI24R MIDI Mapper")
             .with_menu(menu)
+            .with_menu_on_left_click(false)
+            .with_menu_on_right_click(true)
             .with_icon(icon)
             .build()
             .map_err(|error| error.to_string())?;
 
-        let quit_requested = Arc::new(AtomicBool::new(false));
-        let menu_quit_requested = Arc::clone(&quit_requested);
+        let actions = Arc::new(Mutex::new(VecDeque::new()));
+        let menu_actions = Arc::clone(&actions);
         let menu_ctx = ctx.clone();
         MenuEvent::set_event_handler(Some(Arc::new(move |event| {
             if let Some(action) = menu_action(event.id.as_ref()) {
-                apply_action(&menu_ctx, action, &menu_quit_requested);
+                queue_action(&menu_actions, &menu_ctx, action);
             }
         })));
 
         let icon_ctx = ctx;
+        let icon_actions = Arc::clone(&actions);
         TrayIconEvent::set_event_handler(Some(move |event| {
-            let clicked = matches!(
-                event,
+            let open = match event {
                 TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
+                    button,
+                    button_state,
                     ..
-                } | TrayIconEvent::DoubleClick {
-                    button: MouseButton::Left,
-                    ..
-                }
-            );
-            if clicked {
-                show_window(&icon_ctx);
+                } => is_open_click(button, button_state),
+                TrayIconEvent::DoubleClick { button, .. } => button == MouseButton::Left,
+                _ => false,
+            };
+            if open {
+                queue_action(&icon_actions, &icon_ctx, Action::Show);
             }
         }));
 
         Ok(Self {
             _icon: tray_icon,
-            quit_requested,
+            actions,
         })
     }
 
-    pub(crate) fn quit_requested(&self) -> bool {
-        self.quit_requested.load(Ordering::Acquire)
+    pub(crate) fn take_actions(&self) -> Vec<Action> {
+        std::mem::take(&mut *self.actions.lock()).into()
     }
 }
 
-fn apply_action(ctx: &egui::Context, action: Action, quit_requested: &AtomicBool) {
-    match action {
-        Action::Show => show_window(ctx),
-        Action::Quit => {
-            quit_requested.store(true, Ordering::Release);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            ctx.request_repaint();
-        }
-    }
-}
-
-fn show_window(ctx: &egui::Context) {
-    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+fn queue_action(actions: &Mutex<VecDeque<Action>>, ctx: &egui::Context, action: Action) {
+    actions.lock().push_back(action);
     ctx.request_repaint();
 }
 
@@ -114,6 +103,10 @@ fn menu_action(id: &str) -> Option<Action> {
         QUIT_ID => Some(Action::Quit),
         _ => None,
     }
+}
+
+fn is_open_click(button: MouseButton, state: MouseButtonState) -> bool {
+    button == MouseButton::Left && state == MouseButtonState::Up
 }
 
 fn tray_icon() -> Result<Icon, tray_icon::BadIcon> {
@@ -146,12 +139,28 @@ mod tests {
     }
 
     #[test]
-    fn quit_action_marks_the_window_close_as_explicit() {
+    // Scenario: Tray menu actions reach a hidden app
+    fn tray_actions_are_available_to_hidden_app_logic() {
         let ctx = egui::Context::default();
-        let quit_requested = AtomicBool::new(false);
+        let actions = Mutex::new(VecDeque::new());
 
-        apply_action(&ctx, Action::Quit, &quit_requested);
+        queue_action(&actions, &ctx, Action::Show);
+        queue_action(&actions, &ctx, Action::Quit);
 
-        assert!(quit_requested.load(Ordering::Acquire));
+        assert_eq!(
+            std::mem::take(&mut *actions.lock())
+                .into_iter()
+                .collect::<Vec<_>>(),
+            [Action::Show, Action::Quit]
+        );
+        assert!(actions.lock().is_empty());
+    }
+
+    #[test]
+    // Scenario: Right-clicking the tray icon opens its menu without restoring the window
+    fn right_click_does_not_restore_the_window() {
+        assert!(is_open_click(MouseButton::Left, MouseButtonState::Up));
+        assert!(!is_open_click(MouseButton::Right, MouseButtonState::Up));
+        assert!(!is_open_click(MouseButton::Left, MouseButtonState::Down));
     }
 }

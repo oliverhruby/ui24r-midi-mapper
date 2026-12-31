@@ -9,7 +9,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::tray::Tray;
+use crate::tray::{Action, Tray};
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Margin, RichText, Sense, TextStyle, Theme, Vec2,
 };
@@ -18,7 +18,7 @@ use ui24r_midi_mapper::controller::Controller;
 use ui24r_midi_mapper::engine::Engine;
 use ui24r_midi_mapper::link::{normalize_host, Notify, Status};
 use ui24r_midi_mapper::mapping::{self, Learned};
-use ui24r_midi_mapper::midi::{self, MidiEvent, Source};
+use ui24r_midi_mapper::midi::{self, Kind, MidiEvent, Source};
 use ui24r_midi_mapper::profile;
 use ui24r_midi_mapper::protocol::{Param, Strip, Target};
 
@@ -34,6 +34,7 @@ const GOOD: Color32 = Color32::from_rgb(0x7f, 0xd1, 0x8b);
 
 const MIDI_SCAN_EVERY: Duration = Duration::from_millis(1500);
 const SAVE_AFTER: Duration = Duration::from_millis(300);
+const RETRY_SAVE_AFTER: Duration = Duration::from_secs(5);
 const RECENT: Duration = Duration::from_millis(400);
 
 pub struct App {
@@ -57,7 +58,9 @@ pub struct App {
     last_message: Option<String>,
     toast: Option<(String, Instant)>,
     last_change: Option<Instant>,
+    retry_save_at: Option<Instant>,
     tray: Option<Tray>,
+    about_open: bool,
 }
 
 enum ProfileAction {
@@ -126,7 +129,9 @@ impl App {
             last_message: None,
             toast: None,
             last_change: None,
+            retry_save_at: None,
             tray,
+            about_open: false,
         };
         if let Some(root) = &app.root {
             // Make sure the profile shows up in lists from the first run.
@@ -144,6 +149,7 @@ impl App {
 
     fn touch(&mut self) {
         self.last_change = Some(Instant::now());
+        self.retry_save_at = None;
     }
 
     fn mappings_changed(&mut self) {
@@ -168,11 +174,22 @@ impl App {
         }
     }
 
-    fn save_now(&mut self) {
-        self.last_change = None;
-        if let Some(root) = &self.root {
-            if let Err(e) = profile::save(root, &self.profile, &self.config) {
-                self.say(format!("Couldn't save settings: {e}"));
+    fn save_now(&mut self) -> bool {
+        let Some(root) = &self.root else {
+            self.last_change = None;
+            self.retry_save_at = None;
+            return true;
+        };
+        match profile::save(root, &self.profile, &self.config) {
+            Ok(()) => {
+                self.last_change = None;
+                self.retry_save_at = None;
+                true
+            }
+            Err(error) => {
+                self.say(format!("Couldn't save settings: {error}"));
+                self.retry_save_at = Some(Instant::now() + RETRY_SAVE_AFTER);
+                false
             }
         }
     }
@@ -182,6 +199,30 @@ impl App {
             self.save_now();
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+    }
+
+    fn handle_tray_actions(&mut self, ctx: &egui::Context) {
+        let actions = self
+            .tray
+            .as_ref()
+            .map(Tray::take_actions)
+            .unwrap_or_default();
+
+        for action in actions {
+            match action {
+                Action::Show => {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                Action::Quit => {
+                    if self.last_change.is_some() {
+                        self.save_now();
+                    }
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
     }
 
     // ---- profiles ------------------------------------------------------------------
@@ -198,8 +239,8 @@ impl App {
         let Some(root) = self.root.clone() else {
             return;
         };
-        if keep_current {
-            self.save_now();
+        if keep_current && !self.save_now() {
+            return;
         }
         let loaded = config::load(&profile::path(&root, name));
         self.profile = name.to_string();
@@ -224,7 +265,9 @@ impl App {
                 let Some(root) = self.root.clone() else {
                     return;
                 };
-                self.save_now();
+                if !self.save_now() {
+                    return;
+                }
                 match profile::create(&root, &name, &self.config) {
                     Ok(()) => {
                         self.save_as = None;
@@ -294,6 +337,16 @@ impl App {
     // ---- drawing -------------------------------------------------------------------
 
     fn header(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.heading(RichText::new("UI24R MIDI Mapper").strong());
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui.button("About").clicked() {
+                    self.about_open = true;
+                }
+            });
+        });
+        ui.add_space(8.0);
+
         if let Some(notice) = self.notice.clone() {
             ui.horizontal(|ui| {
                 ui.colored_label(ACCENT, notice);
@@ -336,6 +389,35 @@ impl App {
             });
     }
 
+    fn about_dialog(&mut self, ctx: &egui::Context, id: egui::Id) {
+        let modal = egui::Modal::new(id).show(ctx, |ui| {
+            ui.set_width(360.0);
+            ui.horizontal(|ui| {
+                app_logo(ui);
+                ui.vertical(|ui| {
+                    ui.heading(RichText::new("UI24R MIDI Mapper").strong());
+                    ui.label(
+                        RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION")))
+                            .color(MUTED),
+                    );
+                    ui.label(
+                        RichText::new(format!("By {}", env!("CARGO_PKG_AUTHORS"))).color(MUTED),
+                    );
+                });
+            });
+            ui.add_space(14.0);
+            ui.label("Map MIDI controllers to a Soundcraft Ui24R.");
+            ui.add_space(8.0);
+            ui.add(egui::Label::new(env!("CARGO_PKG_REPOSITORY")).selectable(true));
+            ui.add_space(14.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.button("Close").clicked()
+            })
+            .inner
+        });
+        self.about_open = !modal.inner && !modal.should_close();
+    }
+
     fn profile_picker(&mut self, ui: &mut egui::Ui) {
         let mut chosen = None;
         egui::ComboBox::from_id_salt("profile")
@@ -355,7 +437,7 @@ impl App {
 
     fn profile_actions(&mut self, ui: &mut egui::Ui) {
         let mut action = None;
-        let name_id = egui::Id::new("save-as-name");
+        let name_id = ui.make_persistent_id("save-as-name");
         ui.horizontal(|ui| {
             if let Some(text) = self.save_as.as_mut() {
                 let edit = ui.add(
@@ -482,17 +564,18 @@ impl App {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 egui::Grid::new("mappings")
-                    .num_columns(6)
+                    .num_columns(7)
                     .spacing([16.0, 8.0])
                     .striped(true)
                     .show(ui, |ui| {
-                        for title in ["Control", "Level", "Mixer target", "", "", ""] {
+                        for title in ["Control", "Level", "Mixer target", "", "", "Max", ""] {
                             ui.label(RichText::new(title).color(MUTED));
                         }
                         ui.end_row();
 
                         for (i, m) in self.config.mappings.iter_mut().enumerate() {
                             ui.label(m.source.label());
+                            let note = m.source.kind == Kind::Note;
 
                             let (value, recent) = match self.activity.get(&m.source) {
                                 Some((v, at)) => (f32::from(*v) / 127.0, at.elapsed() < RECENT),
@@ -508,7 +591,10 @@ impl App {
                                 .width(110.0)
                                 .selected_text(m.target.strip.label())
                                 .show_ui(ui, |ui| {
-                                    for s in Strip::ALL {
+                                    for s in Strip::ALL
+                                        .into_iter()
+                                        .filter(|s| !note || *s != Strip::Master)
+                                    {
                                         changed |= ui
                                             .selectable_value(&mut m.target.strip, s, s.label())
                                             .changed();
@@ -532,7 +618,9 @@ impl App {
                                 .selected_text(m.target.param.label())
                                 .show_ui(ui, |ui| {
                                     for p in Param::ALL {
-                                        if Target::allows(m.target.strip, p) {
+                                        if Target::allows(m.target.strip, p)
+                                            && (!note || p == Param::Mute)
+                                        {
                                             changed |= ui
                                                 .selectable_value(&mut m.target.param, p, p.label())
                                                 .changed();
@@ -540,10 +628,22 @@ impl App {
                                     }
                                 });
 
+                            if m.target.param == Param::Mute {
+                                ui.label("");
+                            } else {
+                                changed |= ui
+                                    .add(
+                                        egui::DragValue::new(&mut m.max_percent)
+                                            .range(1..=100)
+                                            .suffix(" %"),
+                                    )
+                                    .changed();
+                            }
+
                             if ui.small_button("Remove").clicked() {
                                 remove = Some(i);
                             }
-                            m.target = m.target.normalized();
+                            *m = m.normalized();
                             ui.end_row();
                         }
                     });
@@ -580,9 +680,7 @@ impl App {
 
             let tray_button = if self.tray.is_some() {
                 ui.button("Minimize to tray")
-                    .on_hover_text(
-                        "Hide this window; closing it also hides it. Choose Quit from the tray menu to exit.",
-                    )
+                    .on_hover_text("Hide this window and keep the app running in the system tray.")
             } else {
                 ui.add_enabled(false, egui::Button::new("Minimize to tray"))
                     .on_disabled_hover_text("System tray is unavailable")
@@ -607,14 +705,8 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let quitting = self.tray.as_ref().is_some_and(Tray::quit_requested);
-        if ctx.input(|input| input.viewport().close_requested())
-            && should_hide_to_tray(self.tray.is_some(), quitting)
-        {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.hide_to_tray(ctx);
-        }
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.handle_tray_actions(ctx);
 
         self.drain_events();
         if self
@@ -627,29 +719,13 @@ impl eframe::App for App {
             self.set_learning(false);
         }
         if let Some(changed) = self.last_change {
-            if changed.elapsed() >= SAVE_AFTER {
+            let due = self.retry_save_at.unwrap_or(changed + SAVE_AFTER);
+            if due <= Instant::now() {
                 self.save_now();
             } else {
-                ctx.request_repaint_after(SAVE_AFTER);
+                ctx.request_repaint_after(due.saturating_duration_since(Instant::now()));
             }
         }
-
-        let frame = egui::Frame::new()
-            .fill(PANEL)
-            .inner_margin(Margin::symmetric(18, 14));
-        egui::TopBottomPanel::top("header")
-            .frame(frame)
-            .show(ctx, |ui| self.header(ui));
-        egui::TopBottomPanel::bottom("footer")
-            .frame(frame)
-            .show(ctx, |ui| self.footer(ui));
-        egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(BG)
-                    .inner_margin(Margin::symmetric(18, 14)),
-            )
-            .show(ctx, |ui| self.mappings_view(ui));
 
         let busy = self
             .activity
@@ -658,15 +734,55 @@ impl eframe::App for App {
         ctx.request_repaint_after(Duration::from_millis(if busy { 60 } else { 1000 }));
     }
 
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let frame = egui::Frame::new()
+            .fill(PANEL)
+            .inner_margin(Margin::symmetric(18, 14));
+        egui::Panel::top("header")
+            .frame(frame)
+            .show(ui, |ui| self.header(ui));
+        egui::Panel::bottom("footer")
+            .frame(frame)
+            .show(ui, |ui| self.footer(ui));
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(BG)
+                    .inner_margin(Margin::symmetric(18, 14)),
+            )
+            .show(ui, |ui| self.mappings_view(ui));
+        if self.about_open {
+            self.about_dialog(ui.ctx(), ui.make_persistent_id("about-dialog"));
+        }
+    }
+
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         if self.last_change.is_some() {
-            self.save_now();
+            let _ = self.save_now();
         }
     }
 }
 
-fn should_hide_to_tray(tray_available: bool, quitting: bool) -> bool {
-    tray_available && !quitting
+fn app_logo(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, egui::CornerRadius::same(10), FIELD);
+
+    for (track, position) in [(0.32, 0.65), (0.5, 0.38), (0.68, 0.52)] {
+        let x = rect.left() + rect.width() * track;
+        let y = rect.top() + rect.height() * position;
+        painter.line_segment(
+            [
+                egui::pos2(x, rect.top() + 11.0),
+                egui::pos2(x, rect.bottom() - 11.0),
+            ],
+            egui::Stroke::new(3.0, MUTED),
+        );
+        painter.line_segment(
+            [egui::pos2(x - 5.0, y), egui::pos2(x + 5.0, y)],
+            egui::Stroke::new(4.0, ACCENT),
+        );
+    }
 }
 
 /// A coloured dot and a sentence. Colour is never the only signal.
@@ -707,27 +823,4 @@ fn apply_theme(ctx: &egui::Context) {
         style.spacing.item_spacing = Vec2::new(8.0, 6.0);
         style.spacing.button_padding = Vec2::new(12.0, 6.0);
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::should_hide_to_tray;
-
-    #[test]
-    // Scenario: Closing the window hides the app when the tray is available
-    fn close_hides_only_when_the_tray_can_restore_the_app() {
-        assert!(should_hide_to_tray(true, false));
-    }
-
-    #[test]
-    // Scenario: Closing exits when the tray is unavailable
-    fn close_exits_if_tray_setup_failed() {
-        assert!(!should_hide_to_tray(false, false));
-    }
-
-    #[test]
-    // Scenario: Quitting from the tray exits instead of hiding
-    fn explicit_quit_does_not_get_intercepted() {
-        assert!(!should_hide_to_tray(true, true));
-    }
 }

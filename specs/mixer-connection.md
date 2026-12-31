@@ -76,11 +76,18 @@ Scenario: Command while disconnected is dropped
 
 ## Delivery
 The system SHALL write each command to the mixer as soon as it is sent.
+The WebSocket write buffer SHALL be limited to 16 KiB so a stalled mixer cannot consume
+unbounded memory; buffer overflow SHALL drop the connection and trigger normal reconnection.
 
 Scenario: Command reaches the mixer
 - Given: a connected link
 - When: the Input 1 fader is set to 0.5
 - Then: the mixer receives `3:::SETD^i.0.mix^0.5`
+
+Scenario: A stalled mixer cannot grow the send buffer without bound [manual]
+- Given: the mixer stops accepting outgoing data
+- When: commands continue to be generated
+- Then: the bounded buffer drops the connection and the link reconnects
 
 ## Mixer state
 The system SHALL remember the last known value of each parameter, from mixer updates

@@ -1,14 +1,25 @@
 # User interface
 
-One window that explains itself. Plug in, type the mixer's address, move a control.
+The mapping workflow stays on one screen. Plug in, type the mixer's address, move a control.
+An About dialog is available for app identity and project information.
 
-## One screen
-The window SHALL show the controller, the mixer, the mapping list and the Learn button
-together, with no tabs, menus or dialogs.
+## One-screen mapping
+The main window SHALL show the controller, the mixer, the mapping list and the Learn button
+together without navigation or workflow dialogs.
 
 Scenario: Everything is visible at once [manual]
 - When: the app opens
 - Then: controller, mixer, mappings and Learn are all on screen
+
+## About
+The main window SHALL provide a clearly labeled About action. The About dialog SHALL show
+the app logo, name, version, author, and the project repository URL as selectable plain
+text, not a hyperlink.
+
+Scenario: About dialog shows app identity and repository URL [manual]
+- Given: the main window is open
+- When: About is selected
+- Then: the dialog shows the app logo, name, version, author, and a copyable repository URL
 
 ## Visible status
 The window SHALL always show, in words and colour, whether the controller and the mixer are connected.
@@ -91,26 +102,21 @@ Scenario: Delete a profile [manual]
 - Then: the profile is gone and another one is selected
 
 ## System tray
-When a system tray is available, closing the window or choosing **Minimize to tray** SHALL
-hide it without stopping the app. The tray icon SHALL reopen the window and offer an explicit
-Quit action. If the tray is unavailable, the minimize action SHALL be disabled.
+When a system tray is available, choosing **Minimize to tray** SHALL hide the window without
+stopping the app. Closing the window SHALL exit the app. The tray icon SHALL reopen the window
+and offer an explicit Quit action. If the tray is unavailable, the minimize action SHALL be disabled.
 
 Scenario: Minimize button hides the window to the tray [manual]
 - Given: the system tray icon is available
 - When: Minimize to tray is clicked
 - Then: the window hides and the app keeps running
 
-Scenario: Closing the window hides the app when the tray is available
+Scenario: Closing the window exits the app [manual]
 - Given: the system tray icon is available
-- When: the window is closed
-- Then: the window hides and the app keeps running
-
-Scenario: Closing exits when the tray is unavailable
-- Given: the system tray could not be created
 - When: the window is closed
 - Then: the app exits normally
 
-Scenario: Quitting from the tray exits instead of hiding
+Scenario: Quitting from the tray exits instead of hiding [manual]
 - Given: the app is hidden in the tray
 - When: Quit is selected from the tray menu
 - Then: the app exits
@@ -118,6 +124,11 @@ Scenario: Quitting from the tray exits instead of hiding
 Scenario: The tray menu resolves open and quit actions
 - When: Open or Quit is selected from the tray menu
 - Then: the corresponding window action is requested
+
+Scenario: Tray menu actions reach a hidden app
+- Given: the window is hidden to the tray
+- When: Open or Quit is selected from the tray menu
+- Then: the hidden app processes the action and restores the window or exits
 
 Scenario: Open from tray restores the hidden window [manual]
 - Given: the app is running in the system tray
@@ -128,3 +139,8 @@ Scenario: Clicking the tray icon restores the hidden window [manual]
 - Given: the app is running in the system tray
 - When: the tray icon is clicked
 - Then: the window becomes visible, unminimized and focused
+
+Scenario: Right-clicking the tray icon opens its menu without restoring the window
+- Given: the app is hidden in the tray
+- When: the tray icon is right-clicked and the pointer moves over the menu
+- Then: the window stays hidden until Open is selected

@@ -198,6 +198,7 @@ mod tests {
                     number: 7,
                 },
                 target: Target::new(Strip::Input, 1, Param::Fader),
+                max_percent: 100,
             }],
             ..Config::default()
         }

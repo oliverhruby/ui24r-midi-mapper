@@ -65,6 +65,7 @@ impl Controller {
     /// Connect to the controller with this stable name, replacing any current connection.
     pub fn select(&mut self, stable: &str) -> Result<(), String> {
         self.connection = None; // release the old port first
+        self.engine.forget_controls();
         let engine = Arc::clone(&self.engine);
         self.connection = Some(midi::connect(stable, move |event| engine.handle(event))?);
         Ok(())
