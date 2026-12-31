@@ -2,12 +2,13 @@
 
 [![CI](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/ci.yml/badge.svg)](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/ci.yml)
 [![Security](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/security.yml/badge.svg)](https://github.com/oliverhruby/ui24r-midi-mapper/actions/workflows/security.yml)
+[![Latest release](https://img.shields.io/github/v/release/oliverhruby/ui24r-midi-mapper?display_name=tag&label=latest%20release)](https://github.com/oliverhruby/ui24r-midi-mapper/releases/latest)
 
 Map the faders, knobs, and buttons on a MIDI controller to a **Soundcraft Ui24R**.
 Connect your controller and mixer, choose what each control does, and let the app handle
 the messages between them.
 
-[Buy me a coffee](https://www.paypal.me/oliverhruby/)
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white)](https://www.paypal.me/oliverhruby/)
 
 > Independent, unofficial project. The Ui24R protocol is not officially published, and this
 > app has not yet been verified with a physical mixer. Test it away from a live show before
