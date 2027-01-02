@@ -75,6 +75,10 @@ may need an AppIndicator extension.
 3. Click **Learn**, move a fader, knob, or button, then choose a target for the new mapping.
    Changes save automatically.
 
+For a Korg nanoKONTROL2, choose **From template…** to create a customizable profile. The
+template expects KORG Native Mode and MIDI channel 16; see Korg's
+[MIDI implementation](https://www.korg.com/us/support/download/manual/0/159/2710/).
+
 Faders and knobs can control fader level or pan. When mixer state is known, pickup waits
 until the control reaches or crosses that value to avoid a sudden jump; **Max** limits its
 range. Buttons toggle mute using the mixer's current state, and pads can only control mute.

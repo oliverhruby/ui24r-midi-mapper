@@ -101,6 +101,15 @@ Scenario: Delete a profile [manual]
 - When: Delete is clicked and then confirmed
 - Then: the profile is gone and another one is selected
 
+The profile controls SHALL offer the bundled controller templates. Choosing a template SHALL
+prompt for a profile name and create an editable user profile from its mappings without
+replacing the current mixer address or controller selection.
+
+Scenario: Create a user profile from a built-in template [manual]
+- Given: the nanoKONTROL2 template is available
+- When: it is chosen and saved under a new profile name
+- Then: the new profile is selected, contains the template mappings, and can be edited normally
+
 ## System tray
 When a system tray is available, choosing **Minimize to tray** SHALL hide the window without
 stopping the app. Closing the window SHALL exit the app. The tray icon SHALL reopen the window

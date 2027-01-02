@@ -52,6 +52,7 @@ pub struct App {
     host_input: String,
     /// Text being typed for "Save as", while that box is open.
     save_as: Option<String>,
+    template_to_copy: Option<String>,
     confirm_delete: bool,
     learning: bool,
     activity: HashMap<Source, (u8, Instant)>,
@@ -65,8 +66,12 @@ pub struct App {
 
 enum ProfileAction {
     StartSaveAs,
+    StartTemplate(String),
     CancelSaveAs,
-    SaveAs(String),
+    SaveAs {
+        name: String,
+        template_id: Option<String>,
+    },
     StartDelete,
     CancelDelete,
     ConfirmDelete,
@@ -123,6 +128,7 @@ impl App {
             controller,
             last_scan: None,
             save_as: None,
+            template_to_copy: None,
             confirm_delete: false,
             learning: false,
             activity: HashMap::new(),
@@ -259,21 +265,38 @@ impl App {
 
     fn profile_action(&mut self, action: ProfileAction) {
         match action {
-            ProfileAction::StartSaveAs => self.save_as = Some(String::new()),
-            ProfileAction::CancelSaveAs => self.save_as = None,
-            ProfileAction::SaveAs(name) => {
+            ProfileAction::StartSaveAs => {
+                self.save_as = Some(String::new());
+                self.template_to_copy = None;
+            }
+            ProfileAction::StartTemplate(id) => {
+                let Some(template) = profile::template(&id) else {
+                    self.say(format!("Unknown built-in template \"{id}\"."));
+                    return;
+                };
+                self.save_as = Some(template.suggested_profile_name.to_string());
+                self.template_to_copy = Some(id);
+            }
+            ProfileAction::CancelSaveAs => {
+                self.save_as = None;
+                self.template_to_copy = None;
+            }
+            ProfileAction::SaveAs { name, template_id } => {
                 let Some(root) = self.root.clone() else {
                     return;
                 };
                 if !self.save_now() {
                     return;
                 }
-                match profile::create(&root, &name, &self.config) {
+                let created = match template_id.as_deref() {
+                    Some(id) => profile::create_from_template(&root, &name, id, &self.config),
+                    None => profile::create(&root, &name, &self.config),
+                };
+                match created {
                     Ok(()) => {
                         self.save_as = None;
-                        self.profile = name.clone();
-                        let _ = profile::set_last_used(&root, &name);
-                        self.refresh_profiles();
+                        self.template_to_copy = None;
+                        self.load_profile(&name, false);
                     }
                     Err(e) => self.say(e.to_string()),
                 }
@@ -440,21 +463,47 @@ impl App {
         let name_id = ui.make_persistent_id("save-as-name");
         ui.horizontal(|ui| {
             if let Some(text) = self.save_as.as_mut() {
+                let mut selected_template = self.template_to_copy.clone();
+                if let Some(id) = selected_template.clone() {
+                    let selected_name = profile::template(&id)
+                        .map(|template| template.name)
+                        .unwrap_or("Choose a template");
+                    egui::ComboBox::from_id_salt("profile-template")
+                        .selected_text(selected_name)
+                        .show_ui(ui, |ui| {
+                            for template in profile::templates() {
+                                if ui
+                                    .selectable_label(id == template.id, template.name)
+                                    .clicked()
+                                {
+                                    selected_template = Some(template.id.to_string());
+                                }
+                            }
+                        });
+                }
                 let edit = ui.add(
                     egui::TextEdit::singleline(text)
                         .id(name_id)
-                        .hint_text("Name for the copy")
+                        .hint_text(if selected_template.is_some() {
+                            "Name for the template copy"
+                        } else {
+                            "Name for the copy"
+                        })
                         .desired_width(150.0),
                 );
                 let valid = profile::is_valid_name(text) && !self.profiles.contains(text);
                 let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if ui.add_enabled(valid, egui::Button::new("Create")).clicked() || (enter && valid)
                 {
-                    action = Some(ProfileAction::SaveAs(text.clone()));
+                    action = Some(ProfileAction::SaveAs {
+                        name: text.clone(),
+                        template_id: selected_template.clone(),
+                    });
                 }
                 if ui.button("Cancel").clicked() {
                     action = Some(ProfileAction::CancelSaveAs);
                 }
+                self.template_to_copy = selected_template;
             } else if self.confirm_delete {
                 ui.label(format!("Delete \"{}\"?", self.profile));
                 if ui.button("Delete").clicked() {
@@ -471,6 +520,18 @@ impl App {
                 {
                     ui.memory_mut(|m| m.request_focus(name_id));
                     action = Some(ProfileAction::StartSaveAs);
+                }
+                let template = profile::templates().first().copied();
+                if let Some(template) = template {
+                    if ui
+                        .add_enabled(self.root.is_some(), egui::Button::new("From template…"))
+                        .on_hover_text(template.description)
+                        .on_disabled_hover_text("Templates need a writable settings folder.")
+                        .clicked()
+                    {
+                        ui.memory_mut(|m| m.request_focus(name_id));
+                        action = Some(ProfileAction::StartTemplate(template.id.to_string()));
+                    }
                 }
                 let can_delete = self.profiles.len() > 1;
                 if ui

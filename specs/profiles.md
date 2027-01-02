@@ -12,6 +12,26 @@ Scenario: List profiles
 - When: profiles are listed
 - Then: the result is `Default` and `work`, sorted without regard to case
 
+## Built-in templates
+The app SHALL include a catalog of read-only controller templates that works offline. A
+template SHALL never be saved over or edited directly; using one SHALL create a regular,
+editable user profile with the template's mappings and the current mixer address and MIDI
+controller selection.
+
+Scenario: Built-in nanoKONTROL2 template is available offline
+- When: built-in templates are listed
+- Then: the Korg nanoKONTROL2 Native Mode template is available with eight fader, eight pan, and eight mute mappings
+
+Scenario: Copying a template preserves local connection settings
+- Given: current settings with a mixer address and selected MIDI controller
+- When: the nanoKONTROL2 template is copied to a new profile
+- Then: the new user profile has the template mappings and retains the current address and controller
+
+Scenario: Built-in template copy is editable
+- Given: a profile created from the nanoKONTROL2 template
+- When: a mapping is changed and the profile is saved
+- Then: only the user profile changes; the built-in template remains unchanged
+
 ## Profile names
 A name SHALL be 1 to 40 characters of letters, digits, spaces, `-` and `_`, with no space at either end.
 This keeps every name safe to use as a file name.
