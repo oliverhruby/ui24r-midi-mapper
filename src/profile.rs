@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use crate::config::{self, Config};
+use crate::mapping::Mapping;
+use crate::midi::{Kind, Source};
+use crate::protocol::{Param, Strip, Target};
 
 /// The profile used when nothing else was chosen.
 pub const DEFAULT: &str = "default";
@@ -31,6 +34,7 @@ pub enum Error {
         name: String,
         reason: String,
     },
+    UnknownTemplate(String),
     Io(String),
 }
 
@@ -54,12 +58,101 @@ impl fmt::Display for Error {
             Error::Unreadable { name, reason } => {
                 write!(f, "profile \"{name}\" can't be read: {reason}")
             }
+            Error::UnknownTemplate(name) => write!(f, "unknown built-in template \"{name}\""),
             Error::Io(reason) => write!(f, "{reason}"),
         }
     }
 }
 
 impl std::error::Error for Error {}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Template {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub suggested_profile_name: &'static str,
+    mappings: fn() -> Vec<Mapping>,
+}
+
+impl Template {
+    pub fn config(self) -> Config {
+        Config {
+            mappings: (self.mappings)(),
+            ..Config::default()
+        }
+    }
+}
+
+const TEMPLATES: [Template; 1] = [Template {
+    id: "korg-nanokontrol2-native",
+    name: "Korg nanoKONTROL2 (KORG Native Mode)",
+    description:
+        "Eight faders, eight pan knobs, and eight mute buttons; KORG Native Mode, channel 16.",
+    suggested_profile_name: "nanoKONTROL2",
+    mappings: nanokontrol2_mappings,
+}];
+
+/// Read-only controller templates included with the application.
+pub fn templates() -> &'static [Template] {
+    &TEMPLATES
+}
+
+pub fn template(id: &str) -> Option<Template> {
+    templates()
+        .iter()
+        .find(|template| template.id == id)
+        .copied()
+}
+
+/// Copy a bundled template into an ordinary user profile, keeping local connection settings.
+pub fn create_from_template(
+    root: &Path,
+    name: &str,
+    template_id: &str,
+    current: &Config,
+) -> Result<(), Error> {
+    let template =
+        template(template_id).ok_or_else(|| Error::UnknownTemplate(template_id.into()))?;
+    let mut config = template.config();
+    config.mixer_host = current.mixer_host.clone();
+    config.midi_port = current.midi_port.clone();
+    create(root, name, &config)
+}
+
+fn nanokontrol2_mappings() -> Vec<Mapping> {
+    // KORG's Native Mode MIDI implementation assigns faders 0-7, knobs 16-23, and mute
+    // buttons 48-55 on channel 16.
+    let channel = 16;
+    let mut mappings = Vec::with_capacity(24);
+    for strip in 1..=8 {
+        mappings.push(Mapping::new(
+            Source {
+                kind: Kind::Cc,
+                channel,
+                number: strip - 1,
+            },
+            Target::new(Strip::Input, strip, Param::Fader),
+        ));
+        mappings.push(Mapping::new(
+            Source {
+                kind: Kind::Cc,
+                channel,
+                number: strip + 15,
+            },
+            Target::new(Strip::Input, strip, Param::Pan),
+        ));
+        mappings.push(Mapping::new(
+            Source {
+                kind: Kind::Cc,
+                channel,
+                number: strip + 47,
+            },
+            Target::new(Strip::Input, strip, Param::Mute),
+        ));
+    }
+    mappings
+}
 
 /// Pick the settings folder: the override if there is one, else inside the platform's config directory.
 pub fn root_from(override_dir: Option<OsString>, platform_dir: Option<PathBuf>) -> Option<PathBuf> {
@@ -184,9 +277,6 @@ pub fn migrate_legacy(root: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mapping::Mapping;
-    use crate::midi::{Kind, Source};
-    use crate::protocol::{Param, Strip, Target};
 
     fn with_mapping() -> Config {
         Config {
@@ -216,6 +306,84 @@ mod tests {
         touch(dir.path(), "Default");
         fs::write(profiles_dir(dir.path()).join("notes.txt"), "hi").unwrap();
         assert_eq!(list(dir.path()), vec!["Default", "work"]);
+    }
+
+    #[test]
+    fn builtin_nanokontrol2_template_has_expected_controls() {
+        // Scenario: Built-in nanoKONTROL2 template is available offline
+        let template = template("korg-nanokontrol2-native").unwrap();
+        let config = template.config();
+
+        assert_eq!(config.mappings.len(), 24);
+        for strip in 1..=8 {
+            assert!(config.mappings.contains(&Mapping::new(
+                Source {
+                    kind: Kind::Cc,
+                    channel: 16,
+                    number: strip - 1,
+                },
+                Target::new(Strip::Input, strip, Param::Fader),
+            )));
+            assert!(config.mappings.contains(&Mapping::new(
+                Source {
+                    kind: Kind::Cc,
+                    channel: 16,
+                    number: strip + 15,
+                },
+                Target::new(Strip::Input, strip, Param::Pan),
+            )));
+            assert!(config.mappings.contains(&Mapping::new(
+                Source {
+                    kind: Kind::Cc,
+                    channel: 16,
+                    number: strip + 47,
+                },
+                Target::new(Strip::Input, strip, Param::Mute),
+            )));
+        }
+    }
+
+    #[test]
+    fn copying_builtin_template_preserves_connection_settings() {
+        // Scenario: Copying a template preserves local connection settings
+        let dir = tempfile::tempdir().unwrap();
+        let current = Config {
+            mixer_host: "192.168.1.50".into(),
+            midi_port: Some("nanoKONTROL2 MIDI 1".into()),
+            ..Config::default()
+        };
+        create_from_template(
+            dir.path(),
+            "nanoKONTROL2",
+            "korg-nanokontrol2-native",
+            &current,
+        )
+        .unwrap();
+
+        let copied = open(dir.path(), "nanoKONTROL2").unwrap();
+        assert_eq!(copied.mixer_host, current.mixer_host);
+        assert_eq!(copied.midi_port, current.midi_port);
+        assert_eq!(
+            copied.mappings,
+            template("korg-nanokontrol2-native")
+                .unwrap()
+                .config()
+                .mappings
+        );
+    }
+
+    #[test]
+    fn editing_template_copy_does_not_change_builtin() {
+        // Scenario: Built-in template copy is editable
+        let dir = tempfile::tempdir().unwrap();
+        let template = template("korg-nanokontrol2-native").unwrap();
+        create_from_template(dir.path(), "nanoKONTROL2", template.id, &Config::default()).unwrap();
+        let mut copied = open(dir.path(), "nanoKONTROL2").unwrap();
+        copied.mappings.pop();
+        save(dir.path(), "nanoKONTROL2", &copied).unwrap();
+
+        assert_eq!(open(dir.path(), "nanoKONTROL2").unwrap().mappings.len(), 23);
+        assert_eq!(template.config().mappings.len(), 24);
     }
 
     #[test]

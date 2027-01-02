@@ -31,9 +31,11 @@ while mixer state is mirrored back for feedback and safe control.
    window state from an OS callback.
 
 Configuration and profile boundaries are separate: `src/config.rs` parses, normalizes,
-and atomically saves settings; `src/profile.rs` manages profile names, files, selection,
-and legacy migration. MIDI port scans currently remain synchronous in the owning GUI or
-headless loop.
+and atomically saves settings; `src/profile.rs` manages user profile names, files,
+selection, legacy migration, and the bundled immutable controller-template catalog.
+Templates are copied into user profiles; the saved profiles remain the only editable
+configuration. MIDI port scans currently remain synchronous in the owning GUI or headless
+loop.
 
 ## Design decisions
 
@@ -44,6 +46,10 @@ headless loop.
 - Persisted mappings contain configuration only. Pickup and CC press memory are transient;
   legacy mappings without a maximum default to 100%, and note mappings are normalized to
   mute targets when loaded.
+- Curated controller templates ship with the executable and work offline. The UI copies
+  their mappings into an ordinary user profile, retaining the current mixer address and
+  selected MIDI port; templates themselves are not mutable profiles. A remote catalog is
+  unnecessary until the maintenance burden or update cadence justifies it.
 - Mixer feedback and locally issued values provide the state used for pickup and mute
   toggles. That snapshot is discarded when the connection drops rather than trusted across
   reconnects.
